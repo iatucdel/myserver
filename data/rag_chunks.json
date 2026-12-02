@@ -1,0 +1,525 @@
+{
+  "files": {
+    "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md": {
+      "size": 52153,
+      "mtime": 1795832974419315100
+    }
+  },
+  "chunks": [
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "IoT DATA LOGGER – ABC2509 > ENVIRONMENT MONITORING APPLICATION",
+      "text": "- Hướng dẫn an toàn\n- Đặc tính kỹ thuật Datalogger\n- Hướng dẫn cài đặt thông số cho bộ Datalogger\n- Hướng dẫn cấu hình kết nối và truyền dữ liệu\n- Hướng dẫn vận hành Datalogger và Phần mềm giám sát\n- Hướng dẫn kiểm tra các chức năng cơ bản của Datalogger\n- Bảo trì, khắc phục sự cố"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Tổng quan > Giới thiệu",
+      "text": "Hướng dẫn này cung cấp các hướng dẫn cài đặt, thiết lập tham số, hiệu chuẩn, bảo dưỡng và khắc phục sự cố cho Data Logger. Cũng như bao gồm các đặc điểm kỹ thuật tiêu chuẩn, báo cáo kiểm tra, sơ đồ chức năng thiết bị.\n\n**Iot Data Logger – ABC2509** được sử dụng đọc các giá trị môi trường từ một bộ thu nhận tín hiệu các cảm biến (Transmitter), lưu trữ và truyền thông tin đi xa, giám sát và đưa ra cảnh báo, điều khiển lấy mẫu trong trường hợp các chỉ số bất thường.\n\n**Environment Monitoring Application** (Phần mềm giám sát) là phần mềm giám sát, theo dõi chỉ số nhận từ Data Logger, cảnh báo sớm để khắc phục chỉ số bất thường, lưu trữ lượng lớn dữ liệu và trích xuất dữ liệu dễ dàng, giao diện thân thiện với người dùng."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Tổng quan > Hướng dẫn an toàn",
+      "text": "Thiết bị được cấu hình trước khi được lắp đặt. Do đó nếu quy trình lắp đặt chính xác, thì không yêu cầu các thông số cần được cài đặt và lắp đặt điện. Đối với việc hiệu chuẩn đọc giá trị 4-20mA chính xác, cần xem hướng dẫn Cấu hình 4-20mA Inputs.\n\nNếu quy trình lắp đặt thay đổi, cần tìm hiểu kỹ các chức năng, kết nối Data Logger theo hướng dẫn hoặc liên hệ nhà cung cấp để đơn giản hóa việc lắp đặt, cấu hình các thông số Data Logger.\n\nNgười vận hành thiết bị bắt buộc phải tuân thủ các hướng dẫn, quy định về hoạt động bảo trì, các thay đổi cần thiết để đảm bảo thiết bị được hoạt động tốt nhất. Chỉ những người đã được huấn luyện, có đầy đủ kiến thức an toàn điện và được phân công mới được phép vận hành thiết bị. Người vận hành trước hết cần:\n\n- Tuân thủ các quy định chung về sức khỏe và an toàn lao động tại nơi làm việc và ngăn ngừa tai nạn.\n- Đọc đầy đủ các chỉ dẫn an toàn và những cảnh báo trong sách hướng dẫn vận hành và tuân thủ liên tục trong suốt thời gian lắp đặt, chạy thử và đưa vào hoạt động.\n- Sử dụng không đúng chức năng hoặc các giá trị kỹ thuật không nằm trong giới hạn khuyến cáo là không phù hợp."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Tổng quan > Hướng dẫn an toàn",
+      "text": "Người vận hành có thể vận hành và bảo trì theo các bước hướng dẫn trong sách hướng dẫn của nhà sản xuất. Sử dụng thiết bị phù hợp bao gồm:\n- Tuân thủ tất cả các chỉ dẫn trong sách hướng dẫn vận hành.\n- Tuân thủ các hoạt động bảo trì thiết bị.\n- Cán bộ thanh tra phải thường xuyên kiểm tra.\n- Tuân thủ các quy định chung và các quy định cụ thể về hướng dẫn an toàn trong sách hướng dẫn sử dụng và những quy định liên quan nhằm phòng tránh các tai nạn.\n\nNhà cung cấp không chịu trách nhiệm về bất kỳ hư hỏng, nếu thiết bị không được áp dụng hoặc cài đặt đúng theo hướng dẫn này. Việc sửa đổi hoặc sửa chữa bởi một trung tâm dịch vụ trái phép khác là không được phép khi chưa có sự ủy quyền của nhà sản xuất."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Thông số kỹ thuật",
+      "text": "**Bảng 21: Thông số Kỹ thuật IoT Data Logger ABC2509**"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Thông số kỹ thuật",
+      "text": "| Loại | Mô tả |\n| :--- | :--- |\n| **4-20mA INPUTS** | Số kênh: 9. Cách ly điện trở >1MΩ. Điện trở tải: 296 ±1% Ω. Khoảng điện áp: 0 – 5.92V ±1%. Độ phân giải: 24-bit. Điện áp tối đa: 8V. |\n| **Digital INPUTS** | Số kênh: 8 kênh chung. Cách ly Opto. Điện trở tải: 5700 ±5% Ω. Điện áp kích hoạt: 5 - 30V. Điện áp tối đa: 30V. Tốc độ: 20 Hz. VEDS: ±2000 VHBM, ±500 VCDM. Điện dung: 15-25 pF (0V – 1MHz). |\n| **Digital OUTPUTS** | Số kênh: 8 kênh Mosfet. Khả năng tải: 30VDC/5A. |\n| **External GPIOS** | Số kênh: 11, Digital Input mở rộng, giao tiếp song song/ nối tiếp mở rộng. Điện áp kích hoạt: 0V. Điện áp tối đa: 5V. |\n| **RS232** | Số kênh: 3. COM: Cổng DB9, tốc độ 115200 kbps, khoảng cách truyền 5m. RS232: tốc độ 9600 kbps, khoảng cách truyền 5m. |\n| **RS485** | Số kênh: 1. Tốc độ 9600 kbps. Khoảng cách truyền: 1200m. |\n| **Ethernet** | Bộ tiêu chuẩn: IEEE 802.3™. Network: 10/100/1000Base-T. Cổng kết nối: RJ45, cách ly 1500VRMS, 350µH Min OCL với 8mADC. |\n| **GSM/GPRS** | Tần số: GSM850MHz, EGSM900MHz, DCS1800MHz, PCS1900MHz. Năng lượng truyền: Class 4 (2W) tại GSM 850 và EGSM 900; Class 1 (1W) tại DCS 1800 và PCS 1900. Kết nối GPRS: GPRS multi-slot class 12. Tốc độ dữ liệu GPRS: 85.6 "
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Thông số kỹ thuật",
+      "text": "kbps. Thẻ SIM: nanoSim. |\n| **Hiển thị LCD** | Số ký tự: 80, chia thành 20 cột 4 dòng. Màu sắc: đơn sắc, chữ trắng nền xanh. |\n| **Hiển thị Led** | Số lượng: 3. Màu sắc: Đỏ, Xanh lá, Xanh dương. |\n| **Bàn phím** | Số phím: 16. Khả năng nhập: Ký tự Latin-1. Số lần nhấn: 100.000 lần. |\n| **Jack kết nối** | Số lượng: 72. Chuẩn: 5.08 mm. |\n| **Nguồn cấp** | Điện áp: 7.5V - 24VDC. Công suất: 10W. Điện áp tối đa: 40V. |\n| **Nhiệt độ làm việc** | Môi trường: -25°C - 65°C. Khuyến nghị: +2°C - 40°C. |\n| **Lưu trữ** | Số gói dữ liệu: 60.000. Chu kỳ: 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60 phút. |\n| **Thời gian thực** | Múi giờ: GMT+7:00 (Hà Nội). Cập nhật: Tự động thông qua GPRS. Nguồn nuôi: Pin CR2032 – 3V. |\n| **Khối lượng** | 0.6kg |"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Sơ đồ chân kết nối",
+      "text": "**Hàng trên (Inputs & Power):**\n| VIN | GND | A0+ | A0- | A1+ | A1- | A2+ | A2- | A3+ | A3- | A4+ | A4- | A5+ | A5- | A6+ | A6- | A7+ | A7- | A8+ | A8- | D0 | D1 | D2 | D3 | D4 | D5 | D6 | D7 |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| POWER 24V | | 4-20 mA Input - 24 bits | | | | | | | | | | | | | | | | | | Digital Inputs | | | | | | | |\n\n**Hàng dưới (Outputs & Comms):**\n| RX1 | TX1 | GND | RX2 | TX2 | GND | A | B | GND | Ex0 | Ex1 | Ex2 | Ex3 | Ex4 | Ex5 | Ex6 | Ex7 | Ex8 | Ex9 | Ex10 | DO0 | DO1 | DO2 | DO3 | DO4 | DO5 | DO6 | DO7 |\n| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |\n| RS232 | | | RS232 | | | RS485 | | | External I/O | | | | | | | | | | | Digital Outputs | | | | | | | |\n\n*Ghi chú: Jack kết nối chuẩn 5.08 mm.*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Chức năng",
+      "text": "- Xử lý dữ liệu trung tâm.\n- Nhận dữ liệu từ 4-20mA Inputs và RS232.\n- Nhận tín hiệu trạng thái từ Digital Inputs và External Inputs.\n- Xuất tín hiệu điều khiển ra Digital Outputs.\n- Cảnh báo chỉ số vượt ngưỡng, tác vụ lỗi, thời gian sai lệch.\n- Lưu trữ 60.000 gói dữ liệu tương ứng trên 45 ngày.\n- Hiển thị giá trị, trạng thái, điều khiển lên màn hình LCD.\n- Cấu hình thiết bị bằng bàn phím tích hợp.\n- Xuất dữ liệu theo tháng hoặc toàn bộ dữ liệu lưu trữ.\n- Truyền dữ liệu và lưu trữ trên máy chủ thông qua GPRS và Ethernet.\n- Lấy mẫu tự động khi chỉ số vượt ngưỡng hoặc nhận lệnh điều khiển từ xa."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Cố định thiết bị",
+      "text": "Data Logger được thiết kế có thể gắn thanh ray nhôm loại 0.9 – 1.2mm, hoặc cố định bằng ốc vít ở 2 góc của thiết bị."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối nguồn",
+      "text": "Nguồn điện cung cấp là thành phần rất quan trọng, ảnh hưởng đến khả năng hoạt động và tuổi thọ thiết bị.\n- Bộ nguồn cần lọc EMI đầu vào trước khi chuyển đổi thành DC.\n- Dải điện áp: 7.5V – 24V (tối đa 40V).\n- Yêu cầu: Điện áp phẳng, công suất trên 10W.\n\n**Sơ đồ kết nối tham khảo:**\n`220VAC -> EMI Filter -> Rectifier + Filter -> HF Transformer -> Feedback -> DC Output (VIN/GND)`"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối tín hiệu đọc dữ liệu",
+      "text": "Data Logger hỗ trợ đọc dữ liệu qua Tín hiệu dòng 4-20 mA và giao tiếp nối tiếp RS232."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối tín hiệu đọc dữ liệu > Tín hiệu dòng 4-20 mA",
+      "text": "*Lưu ý: Tắt nguồn Data Logger và thiết bị phát tín hiệu trước khi kết nối để tránh sốc điện.*\n- Data Logger có 9 kênh đọc 4-20mA chuyên dụng với độ phân giải 24-bit."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối tín hiệu đọc dữ liệu > Giao tiếp nối tiếp RS232",
+      "text": "Sử dụng các chân Rx – Tx – GND kết nối tương ứng với Transmitter:\n- **ABC2509 Rx** <-> **Transmitter Tx**\n- **ABC2509 Tx** <-> **Transmitter Rx**\n- **ABC2509 GND** <-> **Transmitter GND**\n\nThiết bị tích hợp sẵn mã nguồn cho:\n- Máy GICON1000 (kênh 2).\n- Modbus RTU (kênh 1).\n- Đối với thiết bị khác, cần liên hệ nhà cung cấp để cấu hình hoặc chuyển sang dùng analog 4-20 mA."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối tín hiệu điều khiển > Kết nối còi báo động",
+      "text": "Sử dụng để cảnh báo vượt ngưỡng hoặc lỗi lấy mẫu.\n- **Đèn báo động (ALRM):** Kết nối vào chân Digital Output (ví dụ Y2 - chân 67).\n- **Còi báo động (BUZZ):** Kết nối vào chân Digital Output (ví dụ Y3 - chân 68).\n- **Chân chung:** COM (chân 64)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối tín hiệu điều khiển > Kết nối Tủ lấy mẫu EFCON",
+      "text": "Kết nối chân 28 (COM Digital Input) của Datalogger với chân GND.\n\n**Bảng đấu nối Datalogger ABC2509 và EFCON:**\n| EFCON | Datalogger ABC2509 | Chức năng |\n| :--- | :--- | :--- |\n| 4 – 24V | 64 – COM Digital Output | Nguồn |\n| 6 – DI1 | 67 – Y2 | Tín hiệu |\n| 7 – DI2 | 68 – Y3 | Tín hiệu |\n| 10 – COMMON | DC+ | Nguồn dương |\n| 11 – OUTPUT 1 | 29 – X0 | Phản hồi |\n| 12 – OUTPUT 2 | 30 – X1 | Phản hồi |"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối truyền thông > Truyền nội bộ RS-485",
+      "text": "Dùng để truyền dữ liệu lên trạm máy tính điều khiển tại chỗ (khoảng cách xa, môi trường nhiễu).\n- **Datalogger:** Chân A(+) (43) và B(-) (44).\n- **Máy tính:** Sử dụng bộ chuyển đổi RS485-RS232 (hoặc USB-RS485).\n- *Lưu ý:* Dùng dây 2 lõi xoắn có bọc nhiễu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối truyền thông > Truyền online Ethernet",
+      "text": "Dùng truyền dữ liệu lên internet/server.\n- Kết nối cổng LAN của Router (có internet) vào cổng Ethernet của Data Logger qua cáp RJ45."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Lắp đặt > Kết nối truyền thông > Truyền thông PC – Datalogger thông qua cổng COM",
+      "text": "Sử dụng cáp USB-COM:\n- Đầu USB cắm vào máy tính.\n- Đầu COM kết nối vào Data Logger.\n- Kiểm tra cổng tại **Device Manager** (Ví dụ: USB Serial Port - COM7)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác cơ bản",
+      "text": "- **Phím Lên/Xuống/Trái/Phải:** Di chuyển lựa chọn, chuyển trang.\n- **Phím Enter:** Vào cấu hình mục đã chọn.\n- **Phím Back:** Thoát hoặc quay lại trang trước.\n- **Giữ phím Back:** Hủy bỏ cấu hình đang chỉnh sửa.\n- **Phím 0-9:** Nhập dữ liệu (theo quy tắc phím chữ/số)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Tổ chức hệ thống",
+      "text": "Màn hình chính hiển thị các giá trị cảm biến (Value). Mỗi Value bao gồm các thuộc tính:\n- **Value Name:** Tên cảm biến (pH, Temp, ...).\n- **Value Unit:** Đơn vị (mg/l, m3, ...).\n- **Status Value:** Trạng thái (RUN, ERROR, ...).\n- **Threshold & Alarm:** Ngưỡng báo động trên/dưới và báo động giá trị không đổi (Unchanged Value).\n- **Value Resolution:** Độ phân giải thập phân (0.0, 0.00, ...).\n- **Value Negative:** Cho phép hiển thị số âm hay không.\n- **Value Source:** Nguồn dữ liệu (4-20mA, Modbus, Gicon, ...).\n- **Value Factor:** Hệ số nhân hiệu chỉnh.\n- **Value Span:** Hệ số cộng hiệu chỉnh."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Biểu đồ thiết lập tối thiểu",
+      "text": "1. Lắp đặt, kết nối nguồn điện và tín hiệu.\n2. Cấp nguồn cho Data Logger.\n3. Cài đặt thời gian (**DATE AND TIME**).\n4. Cấu hình **4-20mA INPUTS**.\n5. Cài đặt Chu kỳ truyền dữ liệu (**SAMPLE INTERVAL**).\n6. Cài đặt ngưỡng giới hạn và Báo động (**THRESHOLD, ALARM**).\n7. Cài đặt điều khiển tủ lấy mẫu tự động.\n8. Cấu hình FTP (**CONFIG FTP**).\n9. Cấu hình Phần mềm giám sát tại trạm điều khiển.\n10. Kiểm tra giá trị thực tế (Nếu sai quay lại bước 4)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": "(Nội dung tiếp theo thuộc phần sau của tài liệu...)"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": "| Cấp độ tài khoản | M1 | M2 | M3 | M4 | M5 | Chức năng | Xem thêm |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| ADMIN, MOD, USER | GENERAL | SENSOR STATUS | | | | Tùy chọn trạng thái cảm biến | |\n| | | DATE&TIME | CHANGE DATE & TIME | | | Cài đặt ngày giờ bằng tay | |\n| | | | INTERNET TIME | TIME SERVER | | Chọn Server tự đồng bộ ngày giờ | |\n| | | | | AUTO UPDATE | | Bật tắt tính năng tự update ngày giờ | |\n| | | | | DEVIATION | THRESHOLD | Sai số thời gian cho phép | |\n| | | | | | ALARM | Bật tắt báo động khi sai thời gian | |\n| | | | | | CURRENT | Hiển thị độ lệch thời gian | |\n| | | | TIME ZONE | | | Cài đặt Timezone. Mặc định +7 | |\n| | | | BATTERY | | | Hiển thị lưu lượng pin CMOS | |\n| | | SAMPLE INTERVAL | | | | Tùy chọn thời gian gửi dữ liệu về Server. Mặc định 5 phút | |\n| | | SAMPLE AVERAGE | | | | Tùy chọn thời gian tính Trung bình cho dữ liệu. Mặc định 0 giây (không tính giá trị trung bình) | |\n| | | AUTO SAMPLER | PROTOCOL | | | Thay đổi AS Protocol giữa HTTP và MODBUS | |\n| | | | THRESHOLD | ENABLE THRESHOLD | | Bật tắt tính năng lấy lẫu theo ngưỡng. Nếu Enable đến bước cấu hình giá trị vượt ngưỡng cho từng cảm biến | |\n| | | | REMOTE SERVER | | | Cài đặt Se"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": "rver điều khiển máy lấy mẫu. Điều khiển qua HTTP, mặc định laymau.quantraconline.com | |\n| | | | STATION | | | Cài đặt mã Trạm điều khiển máy lấy mẫu. Điều khiển qua HTTP, mặc định từng trạm sẽ được cài đặt riêng | |\n| | | ALARM SETUP | OVER THRESHOLD | THRESHOLD 1 | | Cài đặt ngưỡng Alarm 1 cho từng cảm biến để báo động. Ngưỡng này khác ngưỡng điều khiển lấy mẫu. Nếu để ngưỡng Min = Max có nghĩa là tắt ngưỡng đối với cảm biến đó. | |\n| | | | | THRESHOLD 2 | | Cài đặt ngưỡng Alarm 2 cho từng cảm biến để báo động. Ngưỡng này khác ngưỡng điều khiển lấy mẫu. Nếu để ngưỡng Min = Max có nghĩa là tắt ngưỡng đối với cảm biến đó. | |\n| | | | UNCHANGED VALUE | | | Cài đặt số chu kỳ dữ liệu (Sample Interval) mà giá trị không thay đổi thì báo động. Mặc định bằng 0 (không báo động nếu giá trị không thay đổi) | |\n| | | | AIR CLEAN | | | Cấu hình kích nén khí vệ sinh cảm biến | |\n| | | RESET SAMPLE | | | | Cài đặt số mấu máy lấy mẫu đã lấy về 0. Mặc định 12 mẫu sẽ báo động hết mẫu. | |\n| | | EXPORT DATA | CHANNEL FTP | By month | | Chọn Server để xuất dữ liệu dạng FTP. Server được cài đặt tại mục FTP Config. Có thể xuất toàn bộ dữ liệu đang có trong bộ nhớ hoặc chỉ xuất dữ liệu theo tháng. | |\n|"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": " | | | | All data | | | |\n| | | FTP CONFIG | FTP SERVER (1-6) | STATION | | Cấu hình mã trạm. Cũng là tên của file TXT gửi về Sở. Định dạng như sau: HCM_ABCD_NUOABC | |\n| | | | | HOST | | IP hoặc đường dẫn về Server đích | |\n| | | | | PORT | | Port truyền dữ liệu. Mặc định port 21 | |\n| | | | | FOLDER | | Thư mục nhận dữ liệu. | |\n| | | | | USERNAME | | Username đăng nhập tài khoản FTP | |\n| | | | | PASSWORD | | Password đăng nhập tài khoản FTP | |\n| | | | | SELECT CHANNEL | | Chọn cảm biến cần gửi về Server | |\n| | | | | CLEAR DATA | | Xóa dữ liệu | |\n| | | | | METHOD SEND | | Tùy chọn cách gửi: qua Ethernet hoặc qua 4G | |\n| | | | | ALARM | | Bật tắt báo động khi không gửi data được | |\n| | | | | SYSTEM INFO | | Thông tin hệ thống | |\n| | | | ETHERNET NETWORK | IP SETTING | | Cấu hình IP tĩnh (Static) hoặc IP được cấp động bởi Router (DHCP) | |\n| | | | | IP ADDRESS | | IP của thiết bị. Nếu IP SETTING để Static thì cài đặt IP tại mục này. | |\n| | | | | SUBNET MASK | | Subnet mask của thiết bị. Nếu IP SETTING để Static thì cài đặt tại mục này. | |\n| | | | | DEFAULT GATEWAY | | Gateway của thiết bị. Nếu IP SETTING để Static thì cài đặt tại mục này. | |\n| | | | | DNS SERVER | | DNS c"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": "ủa thiết bị. Nếu IP SETTING để Static thì cài đặt tại mục này. | |\n| | | | | MAC ADDRESS | | MAC mặc định của thiết bị | |\n| | | | NETWORK TYPE | | | Chuyển đổi FTP Network giữa Wifi và Ethernet | |\n| | | | RESET ETHERNET | | | Reset Module Ethernet khi có lỗi hoặc cập nhật chương trình. | |\n| | | SD CONFIG | ENABLE CARD | | | Bật tắt tính năng ghi thẻ SD | |\n| | | | CHECK CARD | | | Kiểm tra thẻ nhớ khi gắn mới | |\n| | | | CLEAR DATA | | | Xóa dữ liệu | |\n| | | | STATION | | | Cấu hình Station | |\n| | | | PATH | | | Cấu hình đường dẫn lưu file | |\n| | | INFORMATION | | | | Thông tin Firmware | |\n| ADMIN, MOD | SYSTEM | VALUES RESOLUTION | | | | Chọn phần thập phân cho kênh cảm biến | |\n| | | VALUES NEGATIVE | | | | Cho phép giá trị âm hay không | |\n| | | 4-20mA SETUP | A(0-9) | yMax | | Cấu hình calib cho kênh input 4-20 mA | |\n| | | | | xMax | | | |\n| | | | | yMin | | | |\n| | | | | xMin | | | |\n| | | VALUES SOURCE | | | | Chọn nguồn dữ liệu cho kênh cảm biến | |\n| | | 4-20mA OUTPUT | VALUE SOURCE | | | Cài đặt nguồn dữ liệu cảm biến | |\n| | | | MIN VALUE | | | Cài đặt giá trị tối thiểu | |\n| | | | MAX VALUE | | | Cài đặt giá trị tối đa | |\n| | | | TEST VALUE | | | Cài đặt giá trị"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": " kiểm thử | |\n| | | DATA MODBUS RTU | CONFIG MODBUS | | | Cấu hình thông số kênh RS485 | |\n| | | | VALUE ADDRESS | | | Địa chỉ thanh ghi chứa giá trị cảm biến | |\n| | | | VALUE TYPE | | | Định dạng giá trị cảm biến | |\n| | | DATA MODBUS TCP | MODBUS TCP | | | Tham số truyền dữ liệu | |\n| | | | VALUE ADDRESS | | | Giá trị địa chỉ | |\n| | | | VALUE TYPE | | | Kiểu dữ liệu | |\n| | | DATA FLOW | GICON PARAM CODE | | | Mã thông số GICON | |\n| | | | SELECT CHANNEL | | | Cài đặt kênh dữ liệu | |\n| | | DATA LORA32 | LORA32 PARAM CODE | | | Mã định danh cảm biến Lora32 | |\n| | | | SELECT CHANNEL | | | Chọn nguồn dữ liệu Lora32 tương ứng mã định danh | |\n| | | PULSE SETUP | SET TOTAL | Select Channel | | Cài đặt số tổng Pulse | |\n| | | | CALIB PULSE | Select Channel | | Cài đặt tỷ lệ Pulse trên đơn vị đo | |\n| | | | SET WIDTH PULSE | Select Channel | | Cài đặt độ rộng xung để chống nhiễu | |\n| | | | RESET PULSE LOST | Select Channel | | Reset giá trị xung mất | |\n| | | | SET MAX PULSE LOST | Select Channel | | Cài đặt số lượng xung bù cho xung mất tối đa | |\n| | | CORRECTION FACTOR | | | | Cài đặt hệ số nhân cho Cảm biến | |\n| | | CORRECTION SPAN | | | | Cài đặt hệ số cộng cho Cảm biến | |\n|"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": " | | OXYGEN CORRECTION | | | | Cài đặt hệ số Oxy | |\n| | | ERASE ALL DATA | | | | Xóa toàn bộ dữ liệu đang lưu trong bộ nhớ | |\n| ADMIN | | FACTORY RESET | | | | Reset Logger về mặc định. Khi kích hoạt sẽ mất toàn bộ cài đặt | |\n| | | NUMBER OF VALUES | | | | Số lượng cảm biến | |\n| | | VALUES NAME | | | | Tên cảm biến | |\n| | | VALUES UNIT | | | | Đơn vị cảm biến | |\n| | | UPDATE CONFIG | EXPORT CONFIG | | | Xuất cấu hình | |\n| | | | IMPORT CONFIG | | | Nhập cấu hình | |\n| | | | IMPORT FROM SD | | | Nhập cấu hình từ thẻ SD | |\n| | | | EXPORT TO SD | | | Xuất cấu hình ra thẻ SD | |\n| | | CHANGE ACCOUNT | ACCOUNT #(0-5) | TYPE | | Thay đổi mật khẩu, account truy cập logger | |\n| | | | | NAME | | | |\n| | | | | PASSWORD | | | |\n| ADMIN, MOD | DIGITAL IN/OUT | DIGITAL INPUTS | | | | Chọn chức năng cho kênh Input tương ứng | |\n| | | DIGITAL OUTPUTS | | | | Chọn chức năng cho kênh Output tương ứng | |\n| | | EXTERNAL INPUTS | | | | Chọn chức năng cho kênh External Input tương ứng | |\n| ADMIN, MOD | TEST | TEST DIGITAL IN/OUT | Output | | | Test Output. Nhấn phím tương ứng 0-7 để bật Output tương ứng DO0-DO7 | |\n| | | | Input | | | Test Input | |\n| | | | ExInput | | | Test External Input |"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Cấu trúc hệ thống Datalogger",
+      "text": " |\n| | | TEST BUTTON/BUZZER | | | | Test bàn phím, loa | |\n| | | TEST ANALOG INPUT | A(0-8) | | | Test analog input | |\n| | | TEST COMMUNICATION | COM | | | Test giao tiếp cổng COM | |\n| | | | RS232_1 | | | Test giao tiếp RS232 | |\n| | | | RS232_2 | | | Test giao tiếp RS232 | |\n| | | | RS485 | | | Test giao tiếp RS485 | |\n| | | COM TEST | | | | Chế độ test của nhà sản xuất. | |\n| | WIFI/DEVICE | SCAN WIFI | | | | Cài đặt cấu hình Wifi | |\n| | | WIFI INFO | | | | Xem thông tin cấu hình Wifi | |\n| | | WIFI POWER | | | | Cấu hình bật/tắt Wifi | |\n| | | ESP OTA | | | | Cấu hình bật/tắt ESP | |"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Mô tả Hiển thị LCD",
+      "text": "Màn hình chính: có 4 trang, dùng 2 phím **LÊN/XUỐNG** để thay đổi trang hiển thị.\n\n| Trang | Nội dung hiển thị | Ví dụ nội dung |\n| --- | --- | --- |\n| **Trang 1** | Giá trị các thông số nhận được | SO2 0.0 mg/Nm3, NO2 0.0 mg/Nm3, NO 0.0 mg/Nm3, O2 0.0 % |\n| **Trang 2** | Hiển thị ngày giờ | 15:03:38 26/06/2026 |\n| **Trang 3** | Trạng thái kết nối GPRS và ngày giờ | AS: Ready, SD: Not enabled, S: Wait net 10s, 15:03:38 26/06/2026 |\n| **Trang 4** | Thông tin cảnh báo | Out of Threshold, Low Battery 25%, Deviation time 68s, Store Fail at 13:35 |"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Thao tác Truy xuất > Mô tả Hiển thị LCD > Truy cập Menu Cấu hình",
+      "text": "Để truy cập vào Menu Cấu hình, trước tiên cần phải đăng nhập tài khoản:\n1. Từ Màn hình chính, nhấn **Enter** để đăng nhập tài khoản.\n2. Dùng bàn phím nhập ký tự điền thông tin **TÀI KHOẢN (ACCOUNT)** và nhấn **Enter**.\n3. Nhập **MẬT KHẨU (PASSWORD)** và nhấn **Enter**.\n\n**Sơ đồ thao tác:**\n- **Màn hình chính** → [Enter] → **ACCOUNT: admin** → [Enter] → **PASSWORD: \\*\\*\\*\\*\\*\\*** → [Enter] → **Menu Cấu hình**.\n- Trong Menu Cấu hình, nhấn phím **LÊN/XUỐNG** để chọn mục, nhấn **Enter** để vào chi tiết.\n\n---"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL)",
+      "text": "Từ Menu cấu hình, sử dụng nút **(DOWN)** hoặc **(UP)** để di chuyển con trỏ đến mục **GENERAL** và nhấn phím **(ENTER)**.\n*Ghi chú: Tại bất kỳ bước nào, nhấn phím **(BACK)** để quay lại bước trước hoặc hủy thay đổi giá trị.*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 1. Chỉnh trạng thái thông số bằng tay (SENSOR STATUS)",
+      "text": "Chức năng này điều chỉnh trạng thái các thông số khi bộ phân tích không tự động chuyển trạng thái đo đạc.\n\n**Các trạng thái khả dụng:**\n- SCAN\n- MRU\n- GICON\n- D4-20mA\n- CODEL\n- RUN\n- CALIB\n- ERROR\n- DI INPUT\n\n**Thao tác:**\n1. Từ menu **GENERAL**, chọn **SENSOR STATUS** → **(ENTER)**.\n2. Chọn thông số muốn thay đổi bằng phím **(UP)/(DOWN)** → **(ENTER)**.\n3. Di chuyển con trỏ đến mục **SOURCE** → **(ENTER)**.\n4. Sử dụng phím **(UP)/(DOWN)** để chọn trạng thái mới.\n5. Nhấn **(ENTER)** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 2. Cấu hình thời gian (DATE&TIME)",
+      "text": "Cho phép cấu hình thời gian thủ công, tự động cập nhật, chỉnh độ lệch và cảnh báo."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 2. Cấu hình thời gian (DATE&TIME) > Cấu hình thời gian thủ công (CHANGE DATE & TIME)",
+      "text": "1. Chọn **CHANGE DATE & TIME** → **(ENTER)**.\n2. Nhấn **(ENTER)** lần nữa để vào chế độ chỉnh sửa.\n3. Dùng **(UP)/(DOWN)** để tăng/giảm giá trị; dùng **(LEFT)/(RIGHT)** để di chuyển giữa: HOUR, MINUTE, SECOND, DAY, MONTH, YEAR.\n4. Nhấn **(ENTER)** để lưu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 2. Cấu hình thời gian (DATE&TIME) > Cấu hình tự động cập nhật thời gian (INTERNET TIME)",
+      "text": "Thiết bị tự động so sánh thời gian với Server chu kỳ 1 ngày.\n- **TIME SERVER**: Máy chủ thời gian cập nhật (Khuyến cáo: chỉ dành cho kỹ thuật).\n- **AUTO UPDATE**: Bật/Tắt (ON/OFF) tự động cập nhật.\n- **DEVIATION**:\n    - **THRESHOLD**: Chỉnh ngưỡng lệch cho phép (0-99.999.999s).\n    - **ALARM**: Bật/Tắt báo động khi lệch quá ngưỡng hoặc pin CMOS yếu (< 26%).\n    - **CURRENT**: Hiển thị độ lệch hiện tại (giây)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 2. Cấu hình thời gian (DATE&TIME) > Múi thời gian (TIME ZONE) & Pin (BATTERY)",
+      "text": "- **TIME ZONE**: Hiển thị múi giờ hệ thống (Mặc định +7).\n- **BATTERY**: Hiển thị lưu lượng pin CMOS."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 3. Chu kỳ lưu và truyền dữ liệu (SAMPLE INTERVAL)",
+      "text": "1. Từ menu **GENERAL**, chọn **SAMPLE INTERVAL** → **(ENTER)**.\n2. Nhấn **(ENTER)**, dùng phím số nhập giá trị mới.\n3. Nhấn **(ENTER)** để xác nhận (Mặc định: 5 phút)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 4. Thời gian tính trung bình (SAMPLE AVERAGE)",
+      "text": "1. Từ menu **GENERAL**, chọn **SAMPLE AVERAGE** → **(ENTER)**.\n2. Nhấn **(ENTER)**, dùng phím số nhập giá trị.\n3. Nhấn **(ENTER)** để xác nhận (Mặc định: 0 giây - không tính trung bình)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 5. Cấu hình tủ tự động lấy mẫu (AUTO SAMPLER)",
+      "text": "1. **PROTOCOL**: Chọn phương thức giao tiếp (HTTP hoặc MODBUS).\n2. **THRESHOLD**: Bật/Tắt (Enable/Disable) lấy mẫu theo ngưỡng. Nếu Enable, cấu hình **Max Value** (ngưỡng trên) và **Min Value** (ngưỡng dưới).\n3. **REMOTE SERVER**: Nhập địa chỉ Server điều khiển (Mặc định: `laymau.quantraconline.com`).\n4. **STATION**: Cài đặt mã trạm điều khiển máy lấy mẫu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 6. Cài đặt báo động thông số (ALARM SETUP)",
+      "text": "1. **OVER THRESHOLD**: Cài đặt ngưỡng cảnh báo **THRESHOLD 1** và **THRESHOLD 2** cho từng cảm biến. (Nếu Min = Max là tắt ngưỡng).\n2. **UNCHANGED VALUE**: Cài đặt số chu kỳ dữ liệu không thay đổi để báo động (Mặc định = 0: tắt)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 7. Cài đặt lại dữ liệu lấy mẫu (RESET SAMPLE)",
+      "text": "Dùng để reset số mẫu đã lấy về 0 (Mặc định 12 mẫu sẽ báo động hết mẫu)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 8. Xuất dữ liệu thông số (EXPORT DATA)",
+      "text": "- Cho phép trích xuất dữ liệu qua FTP.\n- Lựa chọn: **BY MONTH** (theo tháng) hoặc **ALL DATA** (toàn bộ dữ liệu)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 9. Cấu hình FTP Server (FTP CONFIG)",
+      "text": "Cấu hình tối đa 6 Server FTP để gửi dữ liệu về Sở hoặc trung tâm điều hành.\n- **STATION**: Mã trạm (Ví dụ: HCM_ABCD_NUOABC).\n- **HOST**: IP hoặc đường dẫn Server.\n- **PORT**: Cổng truyền dữ liệu (Mặc định 21).\n- **FOLDER**: Thư mục đích trên Server.\n- **USERNAME/PASSWORD**: Thông tin đăng nhập FTP.\n- **SELECT CHANNEL**: Chọn cảm biến cần gửi.\n- **METHOD SEND**: Chọn Ethernet hoặc 4G.\n- **ALARM**: Báo động khi truyền tin lỗi.\n\nTa chọn thông số muốn thay đổi bằng cách di chuyển phím **DOWN** hoặc phím **UP**, sau đó nhấn phím **ENTER**.\n\nNhấn phím **ENTER** một lần nữa để thay đổi trạng thái của kênh. Thay đổi cài đặt bằng cách nhấn phím **DOWN** hoặc phím **UP**, bao gồm 2 lựa chọn: **Apply**; **None**.\n\nChọn cài đặt ta muốn thay đổi rồi nhấn phím **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 9. Cấu hình FTP Server (FTP CONFIG) > Clear data",
+      "text": "Thao tác cấu hình như sau:\n1. Chọn **CLEAR DATA** và nhấn phím **ENTER** để đi đến màn hình cấu hình.\n2. Nhấn phím **ENTER** để xác nhận xóa dữ liệu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 9. Cấu hình FTP Server (FTP CONFIG) > Method send",
+      "text": "Thao tác cấu hình như sau:\n1. Chọn **METHOD SEND**. Nhấn phím **ENTER** để đi đến màn hình cấu hình.\n2. Sử dụng phím **DOWN** hoặc phím **UP** để thay đổi giá trị, bao gồm: **via SIM**; **via ETH**.\n3. Nhấn phím **BACK** để thoát."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 9. Cấu hình FTP Server (FTP CONFIG) > Alarm",
+      "text": "Thao tác cấu hình như sau:\n1. Chọn **ALARM**. Nhấn phím **ENTER** để đi đến màn hình cấu hình.\n2. Sử dụng phím **DOWN** hoặc phím **UP** để thay đổi giá trị, bao gồm: **enable**; **disable**.\n3. Nhấn phím **BACK** để thoát."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > 9. Cấu hình FTP Server (FTP CONFIG) > System info",
+      "text": "Thao tác cấu hình như sau:\n1. Chọn **SYSTEM INFO**. Nhấn phím **ENTER** để đi đến màn hình cấu hình.\n2. Sử dụng phím **DOWN** hoặc phím **UP** để thay đổi giá trị, bao gồm: **Apply**; **None**.\n3. Nhấn phím **BACK** để thoát."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG)",
+      "text": "Thao tác cấu hình như sau:\nTừ menu **GENERAL**, chọn **SD CONFIG**, rồi nhấn phím **ENTER** để đi đến màn hình cấu hình."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG) > Kích hoạt thẻ nhớ Enable card",
+      "text": "1. Chọn **ENABLE CARD**. Nhấn phím **ENTER** để kích hoạt.\n2. Sử dụng phím **DOWN** hoặc phím **UP** để thay đổi giá trị, bao gồm: **Enable**; **Disable**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG) > Kiểm tra thẻ nhớ Check card",
+      "text": "1. Chọn **ENABLE CARD**. Nhấn phím **ENTER** để kiểm tra thẻ nhớ."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG) > Xóa dữ liệu Clear data",
+      "text": "1. Chọn **CLEAR DATA**. Nhấn phím **ENTER**.\n2. Nhấn phím **ENTER** để xác nhận xóa dữ liệu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG) > Cấu hình Station",
+      "text": "1. Chọn **STATION**. Nhấn phím **ENTER**.\n2. Nhấn phím **ENTER** để cài đặt mã trạm.\n3. Sử dụng bàn phím để nhập giá trị.\n4. Nhấn phím **ENTER** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Cài đặt thẻ nhớ (SD CONFIG) > Cấu hình đường dẫn lưu file",
+      "text": "1. Chọn **PATH**. Nhấn phím **ENTER**.\n2. Nhấn phím **ENTER** để cài đặt đường dẫn.\n3. Sử dụng bàn phím để nhập giá trị.\n4. Nhấn phím **ENTER** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt tổng quan (GENERAL) > Thông tin thiết bị (INFORMATION)",
+      "text": "Thao tác cấu hình như sau:\nTừ menu **GENERAL**, chọn **INFORMATION**, rồi nhấn phím **ENTER** để đi đến màn hình xem thông tin.\n\n---"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM)",
+      "text": "Từ Menu cấu hình, sử dụng nút **DOWN** hoặc **UP** để di chuyển con trỏ đến mục **SYSTEM** và nhấn phím **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt giá trị thập phân (VALUES RESOLUTION)",
+      "text": "1. Từ menu **SYSTEM**, chọn **VALUES RESOLUTION**, rồi nhấn phím **ENTER**.\n2. Chọn thông số cần cài đặt rồi nhấn phím **ENTER**.\n3. Sử dụng nút **DOWN** hoặc **UP** để cài đặt giá trị thập phân. Nhấn phím **ENTER** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt giá trị âm (VALUES NEGATIVE)",
+      "text": "1. Từ menu **SYSTEM**, chọn **VALUES NEGATIVE**, rồi nhấn phím **ENTER**.\n2. Chọn thông số cần cài đặt rồi nhấn phím **ENTER**.\n3. Sử dụng nút **DOWN** hoặc **UP** để thay đổi giá trị (**Enable**; **Disable**). Nhấn phím **ENTER** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt đầu vào 4-20mA (4-20mA SETUP)",
+      "text": "1. Từ menu **SYSTEM**, chọn **4-20mA SETUP**, rồi nhấn phím **ENTER**.\n2. Sử dụng nút **DOWN** hoặc **UP** để chọn kênh cài đặt rồi nhấn phím **ENTER**.\n3. Sử dụng bàn phím để nhập và xác nhận lần lượt các giá trị: **yMax**, **xMax**, **yMin**, **xMin**.\n4. Màn hình hiển thị cấu hình thành công."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt nguồn dữ liệu cho kênh cảm biến (VALUE SOURCE)",
+      "text": "1. Từ menu **SYSTEM**, chọn **VALUE SOURCE**, rồi nhấn phím **ENTER**.\n2. Chọn kênh cảm biến cần cài đặt rồi nhấn phím **ENTER**.\n3. Sử dụng nút **DOWN** hoặc **UP** để thay đổi nguồn dữ liệu. \n   * **Giá trị cho phép:** A0-A8; RTU1-RTU5; Total0-Total7; T0Date – T7Date; T0DateA – T8DateA; Flow0-Flow7; GICON; LORA32; TCP.\n4. Nhấn phím **ENTER** để xác nhận."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt đầu ra 4-20mA (4-20mA OUTPUT)",
+      "text": "Từ menu **SYSTEM**, chọn **4-20mA OUTPUT**, rồi nhấn phím **ENTER**.\n\n*   **Cài đặt nguồn dữ liệu cảm biến:** Chọn **VALUE SOURCE** -> Chọn đầu ra -> Chọn nguồn dữ liệu -> **ENTER**.\n*   **Cài đặt giá trị tối thiểu:** Chọn **MIN VALUE** -> Chọn đầu ra -> Nhập giá trị từ bàn phím -> **ENTER**.\n*   **Cài đặt giá trị tối đa:** Chọn **MAX VALUE** -> Chọn đầu ra -> Nhập giá trị từ bàn phím -> **ENTER**.\n*   **Cài đặt giá trị kiểm thử:** Chọn **TEST VALUE** -> Chọn đầu ra -> Nhập giá trị từ bàn phím -> **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số MODBUS (DATA MODBUS RTU)",
+      "text": "Từ menu **SYSTEM**, chọn **DATA MODBUS RTU**, rồi nhấn phím **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số MODBUS (DATA MODBUS RTU) > Cài đặt tham số truyền dữ liệu (CONFIG MODBUS)",
+      "text": "1. **Rs485:** Chọn Enable; Disable.\n2. **Baudrate:** Chọn tốc độ truyền.\n3. **Parity:** Chọn NONE; ODD; EVEN.\n4. **Function:** Cài đặt ID thiết bị.\n5. **Float:** Cấu hình kiểu **little-endian** hoặc **big-endian**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số MODBUS (DATA MODBUS RTU) > Cài đặt địa chỉ & Kiểu dữ liệu",
+      "text": "*   **VALUE ADDRESS:** Chọn kênh cảm biến -> Thay đổi giá trị địa chỉ -> **ENTER**.\n*   **VALUE TYPE:** Chọn kênh cảm biến -> Chọn kiểu dữ liệu (**float**; **int32**; **int16**) -> **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số MODBUS TCP (DATA MODBUS TCP)",
+      "text": "Từ menu **SYSTEM**, chọn **DATA MODBUS TCP**, rồi nhấn phím **ENTER**.\n\n1. **TCP ON:** Chọn Disable; Enable.\n2. **TCP FLOAT:** Chọn **CDAB** (Little-Endian) hoặc **ABCD** (Big-Endian).\n3. **TCP IP:** Nhập địa chỉ IP MODBUS TCP cho thiết bị.\n4. **Địa chỉ & Kiểu dữ liệu:** Tương tự cấu hình Modbus RTU."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số lấy mẫu GICON (DATA FLOW)",
+      "text": "Từ menu **SYSTEM**, chọn **DATA FLOW**, rồi nhấn phím **ENTER**.\n*   **GICON PARAM CODE:** Nhập mã thông số GICON từ bàn phím.\n*   **SELECT CHANNEL:** Chọn thông số và gán mã GICON tương ứng."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thông số lấy mẫu LORA32 (DATA LORA32)",
+      "text": "Thao tác tương tự mục GICON nhưng chọn **LORA32 PARAM CODE** và **SELECT CHANNEL** trong menu LORA32."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt tín hiệu đầu vào xung (PULSE SETUP)",
+      "text": "Từ menu **SYSTEM**, chọn **PULSE SETUP**, rồi nhấn phím **ENTER**.\n*   **SET TOTAL:** Cài đặt tổng thể tích cho từng ngõ vào.\n*   **CALIB PULSE:** Hiệu chỉnh giá trị xung.\n*   **SET WIDTH PULSE:** Cài đặt độ rộng xung.\n*   **RESET PULSE LOST:** Cài đặt lại số xung bị mất.\n*   **SET MAX PULSE LOST:** Cài đặt giới hạn số xung bị mất tối đa."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Các hệ số hiệu chỉnh (CORRECTION)",
+      "text": "*   **Hệ số nhân (CORRECTION FACTOR):** Chọn ngõ vào -> Nhập giá trị từ bàn phím -> **ENTER**.\n*   **Hệ số cộng (CORRECTION SPAN):** Chọn ngõ vào -> Nhập giá trị từ bàn phím -> **ENTER**.\n*   **Hệ số oxy (OXYGEN CORRECTION):** Cài đặt **OXYGEN REFERENCE** (Tham khảo) và **OXYGEN MEASUREMENT** (Đo lường)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Quản trị hệ thống",
+      "text": "*   **ERASE ALL DATA:** Xóa toàn bộ dữ liệu lưu trữ.\n*   **FACTORY RESET:** Khôi phục cài đặt gốc của thiết bị.\n*   **NUMBER OF VALUES:** Cài đặt số lượng kênh cảm biến sẽ sử dụng.\n*   **VALUES NAME:** Đặt tên cho từng kênh cảm biến.\n*   **VALUES UNIT:** Đặt đơn vị đo cho từng kênh cảm biến."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cập nhật cấu hình (UPDATE CONFIG)",
+      "text": "*   **EXPORT CONFIG:** Xuất cấu hình hiện tại của máy.\n*   **IMPORT CONFIG:** Nhập cấu hình vào máy.\n    *   **IMPORT FROM SD:** Nhập file cấu hình từ thẻ nhớ.\n    *   **EXPORT TO SD:** Xuất file cấu hình ra thẻ nhớ."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt hệ thống (SYSTEM) > Cài đặt thay đổi tài khoản (CHANGE ACCOUNT)",
+      "text": "1. Chọn **CHANGE ACCOUNT**.\n2. Lựa chọn tài khoản **ACCOUNT#(0-3)** để thay đổi tên người dùng và mật khẩu.\n\n---"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt ngõ vào và ngõ ra kỹ thuật số (DIGITAL IN/OUT)",
+      "text": "Từ Menu cấu hình, chọn **DIGITAL IN/OUT** và nhấn phím **ENTER**."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt ngõ vào và ngõ ra kỹ thuật số (DIGITAL IN/OUT) > Cài đặt ngõ vào (DIGITAL INPUTS)",
+      "text": "Chọn ngõ vào và thiết lập chế độ hoạt động:\n*   **Chế độ:** NONE; SAMPLE ACTIVE; SAMPLE OK; DETECT 220V; DETECT PUMP; ERROR PUMP; STOP ALARM; PULSE INPUT; CALIB DI(0-7); ERR DI(0-7)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt ngõ vào và ngõ ra kỹ thuật số (DIGITAL IN/OUT) > Cài đặt ngõ ra (DIGITAL OUTPUTS)",
+      "text": "Chọn ngõ ra và thiết lập chế độ hoạt động:\n*   **Chế độ:** NONE; ALARM 1; ALARM 2; ALARM DATA; LOST 4-20mA; LOST SCAN; ALARM NET; WARNING THRESH; OVER THRESHOLD; SAMPLE ERROR; NEW SAMPLE; AIR CLEAN; PUMP; DO(0-7); TAKE SAMPLE; CHECK POWER; MOVE SAMPLE."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt ngõ vào và ngõ ra kỹ thuật số (DIGITAL IN/OUT) > Cài đặt ngõ vào mở rộng (EXTERNAL INPUTS)",
+      "text": "*   **Chế độ:** NONE; SAMPLE ACTIVE; DETECT 220V; DETECT PUMP; ERROR PUMP; PULSE INPUT; CALIB POINT; ERROR POINT.\n\n---"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Hướng dẫn cấu hình Datalogger > Cài đặt kết nối Wifi (WIFI/DEVICE)",
+      "text": "Từ Menu cấu hình, chọn **WIFI/DEVICE** và nhấn phím **ENTER**.\n\n*   **SCAN WIFI:** Tìm SSID, chọn mạng và nhập mật khẩu.\n*   **WIFI INFO:** Xem thông tin kết nối hiện tại.\n*   **WIFI POWER:** Bật/Tắt module Wifi.\n*   **OTA (WIFI POWER):** Bật/Tắt chức năng cập nhật qua mạng cho ESP.\n\n---"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Data Logger > Hiển thị dữ liệu",
+      "text": "Sau khi cấp nguồn, màn hình chờ xuất hiện để khởi động các thành phần (khoảng 2 giây).\n*   *Hình 9: Màn hình chờ khởi động*\n\nMàn hình chính hiển thị các thông số đo đạc thực tế:\n*   **pH:** Giá trị pH hiện tại.\n*   **SS (TSS):** Giá trị TSS/SS (mg/L).\n*   **COD:** Giá trị COD (mg/L).\n*   **TMP:** Giá trị nhiệt độ (°C).\n*   **CLR:** Giá trị Độ màu (Pt-Co).\n*   **FLW:** Giá trị Lưu lượng tức thời (m³/h).\n*   **Sample:** Bộ đếm số mẫu máy đã lấy. Cần reset sau khi lấy mẫu ra khỏi máy (mục 6.3.5.2).\n\n*Lưu ý: Tùy dự án có thể hiển thị thêm NH4, PO4... theo Thông tư 10/2021/TT-BTNMT.*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Data Logger > Trích xuất dữ liệu",
+      "text": "Sử dụng phần mềm **EMSExportData.exe** qua cổng COM:\n1. **Cấu hình phần mềm:**\n   *   **Port name:** Chọn cổng COM tương ứng.\n   *   **Baud rate:** 115200.\n   *   **Parity:** None.\n   *   **Data bits:** 8.\n   *   **Stop bits:** One.\n2. Nhấn **Export!**, chọn nơi lưu file. Phần mềm sẽ hiển thị \"Waiting for data...\".\n3. **Trên Datalogger:** Tại màn hình chính, nhấn **ENTER**, đăng nhập tài khoản **Admin** để bắt đầu truyền dữ liệu.\n\nNhấn phím **Down** hoặc **Up** để chọn đến mục **GENERAL** -> **EXPORT DATA**. Nhấn **Enter** để vào.\n\nLựa chọn Station để xuất dữ liệu bằng phím **Down** hoặc **Up**, để chọn nhấn **Enter**. Sau đó lựa chọn xuất dữ liệu theo tháng hoặc toàn bộ dữ liệu bằng phím **Down** hoặc **Up**, để chọn nhấn **Enter**. Nếu chọn theo tháng, dùng phím **Down** hoặc **Up** chọn tháng, nhấn **Enter** bắt đầu quá trình xuất dữ liệu.\n\n*Hình 13: Chọn thời khoảng xuất dữ liệu*\n\nNếu không có dữ liệu để trích xuất, màn hình sẽ báo “No data to export”, nhấn **Back** để thoát ra lại màn hình chọn thời khoảng.\n\n*Hình 14: Không có dữ liệu để xuất dữ liệu*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Data Logger > Trích xuất dữ liệu",
+      "text": "Khi có dữ liệu, Datalogger chuyển sang trạng thái gửi dữ liệu. Lúc này nếu muốn tạm dừng bấm **Enter**, thoát ra nhấn giữ phím **Back**.\n\n*Hình 15: Hoàn tất trích dữ liệu*\n\nSau khi Sending được 100%, màn hình báo Finish. Phần mềm Export Data báo DONE!. File excel được lưu tại nơi đã chọn trước đó."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Data Logger > Xóa dữ liệu",
+      "text": "Để xóa dữ liệu lưu trong Datalogger thao tác như sau:\n\n1. Từ Màn hình chính (Hình 10) nhấn **Enter** để vào phần nhập Account và Password.\n2. Nhập Account và Password của admin.\n3. Nhấn phím **Down** hoặc **Up** để chọn đến mục cần cài đặt **SYSTEM** -> **CLEAR EVENT**. Nhấn **Enter** để vào phần cài đặt.\n\n*Hình 16: Màn hình xóa dữ liệu*\n\nNhấn **Enter** để đồng ý xóa, nhấn **Back** để từ chối và thoát ra."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Data Logger > Tùy chỉnh trạng thái cảm biến",
+      "text": "Trong một vài trường hợp, cảm biến không trong quá trình hoạt động bình thường như đang vệ sinh, hiệu chuẩn hoặc hư hỏng; để tránh việc đo đạc gửi dữ liệu về Sở TNMT gây hiểu nhầm – Datalogger có chức năng tùy chỉnh trạng thái hoạt động của cảm biến. Thao tác như sau:\n\n1. Từ Màn hình chính (Hình 10) nhấn **Enter** để vào phần nhập Account và Password.\n2. Nhập Account và Password của admin.\n3. Nhấn phím **Down** hoặc **Up** để chọn đến mục cần cài đặt **GENERAL** -> **SENSORS STATUS**. Nhấn **Enter** để vào phần cài đặt.\n4. Dùng phím **Down** hoặc **Up** thay đổi các thông số, nhấn Phím **Enter** để chọn thông số. Nhấn phím **Down** hoặc **Up** để thay đổi trạng thái.\n\nCác trạng thái khả dụng: **run** – **calib** – **error**.\n\n*Hình 17: Màn hình thay đổi trạng thái Sensor*\n\nSau khi chọn, nhấn **Back** để thoát về Menu."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Cấu hình phần mềm > Cấu hình cổng COM",
+      "text": "Kết nối Datalogger với máy tính thông qua bộ chuyển đổi tín hiệu RS485 – USB. Lần lượt chân **43 - A**, **44 - B**.\n\nKiểm tra kết nối RS485 theo hướng dẫn mục 5.5.1. Truyền thông RS485.\n\nMở phần mềm GIÁM SÁT MÔI TRƯỜNG (ENVIRONMENT MONITORING APPLICATION) tiến hành cấu hình như sau:\n\n*Hình 18: Serial Port Setting*\n\n**Cấu hình thông số:**\nNgười dùng vào menu **Settings** > **Configure Serial Port**:\nCửa sổ Configure Serial Port xuất hiện với các thông số cấu hình:\n- **Port name:** Chọn COM phù hợp (vào Device Manager kiểm tra).\n- **Baud rate:** Chọn 9600.\n- **Parity:** None\n- **Data bits:** 8\n- **Stop bits:** One\n\nKhi thiết lập xong thì bấm **Save**. Bấm **Quit** để thoát cửa sổ cấu hình cổng COM."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Cấu hình phần mềm > Cài đặt ngưỡng giới hạn",
+      "text": "Người dùng vào menu **Settings** > **Set Thresholds**.\n\n*Hình 19: Cửa sổ Cài đặt ngưỡng giới hạn*\n\nCửa sổ Parameter Threshold Configuration sẽ hiện ra với một bảng các thông số đang quan trắc, gồm: tên thông số, ngưỡng dưới (Min threshold), ngưỡng trên (Max threshold).\n\nKhi đã thực hiện xong thao tác cập nhật thông tin, người dùng bấm vào nút **Save** để lưu vào hệ thống, bấm **Quit** để thoát."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Hiển thị dữ liệu",
+      "text": "Chương trình cho phép xem dữ liệu mới nhất của từng thông số. \n- Ô đầu tiên (màu xám, góc trên bên trái): Hiển thị thời gian của dữ liệu.\n- Các ô còn lại: Hiển thị dữ liệu từng thông số, với đơn vị và giới hạn theo Quy chuẩn của Bộ TNMT.\n\n**Cảnh báo:** Khi có bất kỳ thông số nào vượt ngưỡng hoặc dưới ngưỡng, màu của ô chuyển thành màu đen nhấp nháy, và máy tính sẽ phát ra tiếng bíp ngắt quãng.\n\n**Giao diện chính:**\n- Thanh menu: \n  - **Data:** Xem dữ liệu dạng bảng và đồ thị.\n  - **Settings:** Cấu hình cổng COM, cấu hình các thông số đo.\n  - **Help:** Xem hướng dẫn sử dụng.\n- Nút **Start**.\n\n*Hình 20: Cửa sổ màn hình chính*\n\nỞ góc trên bên phải có nút **Start**. Người dùng bấm vào nút này để phần mềm bắt đầu nhận dữ liệu. Ứng dụng sẽ kết nối đến cổng COM. Nếu cấu hình đúng, nút Start sẽ mất đi. Những lần chạy sau ứng dụng sẽ tự động start. Nếu không kết nối được, cần kiểm tra lại cấu hình cổng COM."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Trích xuất dữ liệu > Xuất dữ liệu dạng số",
+      "text": "Người dùng vào menu **Data** > **Generate Report**:\n\n*Hình 21: Xuất dữ liệu Excel*\n\nCửa sổ Report Data sẽ hiện ra:\n- Lọc dữ liệu theo khoảng thời gian (**From… to…**) định dạng ngày/tháng/năm.\n- Chọn độ phân giải dữ liệu (phút): **1, 5, 10, 20, 30, 60**.\n- Bấm nút **Generate** để xem kết quả. Dữ liệu sắp xếp theo thứ tự thời gian giảm dần.\n- Để xuất báo cáo Excel (.xls), bấm vào nút biểu tượng Excel, chọn nơi lưu và đặt tên file.\n\n*Lưu ý: Máy tính phải cài Microsoft Excel để sử dụng chức năng này.*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Trích xuất dữ liệu > Xuất dữ liệu dạng đồ thị",
+      "text": "Người dùng vào menu **Data** > **View Chart**.\n\n*Hình 22: Xuất đồ thị*\n\nCửa sổ View Chart hiện ra:\n- Chọn thông số cần xem.\n- Lọc theo khoảng thời gian (**From… to…**) định dạng ngày/tháng/năm giờ:phút:giây.\n- Chọn độ phân giải dữ liệu (phút): **1, 5, 10, 20, 30, 60**.\n- Bấm nút **View** để xem kết quả."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Vận hành > Phần mềm giám sát > Báo động vượt ngưỡng",
+      "text": "Khi các giá trị đo vượt giới hạn cho phép, hệ thống cảnh báo bằng hiện tượng nháy đen tại thông số đó và phát âm thanh báo động."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra Trạng thái cơ bản",
+      "text": "Từ Màn hình chính (Hình 10) nhấn phím **Down** để xem thời gian, trạng thái AS, thẻ SD và kết nối thẻ SIM.\n\n*Hình 23: Kiểm tra kết nối*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra Phiên bản Data Logger",
+      "text": "1. Từ Màn hình chính (Hình 10) nhấn **Enter** để đăng nhập (Account/Password admin).\n2. Nhấn phím **Down** hoặc **Up** để chọn **GENERAL** -> **INFORMATION**. Nhấn **Enter**.\n\n*Hình 24: Thông tin từ Datalogger*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra input và output",
+      "text": "1. Từ Màn hình chính (Hình 10) nhấn **Enter** để đăng nhập admin.\n2. Nhấn phím **Down** hoặc **Up** để chọn **TEST DIGITAL INOUT**. Nhấn **Enter**.\n3. Nhấn các phím từ **0-7** để kiểm tra từng ngõ Output tương ứng.\n   - Output là kênh relay thường hở, khi bật chân output sẽ kết nối với chân **COM – 28**.\n4. Kiểm tra ngõ Input: Kết nối chân **COM – 64** vào **GND**. Lần lượt kích **VIN** vào các chân Input. Chân nào được kích sẽ hiện lên màn hình.\n\n*Hình 25: Test Input Output*\n\nNhấn **Back** để kết thúc."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra Nút nhấn",
+      "text": "1. Vào mục **TEST** -> **TEST BUTTON, BUZZER**. Nhấn **Enter**.\n2. Nhấn phím bất kỳ, tên phím sẽ hiện lên màn hình tương ứng.\n\n*Hình 26: Test nút nhấn*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra Loa báo động",
+      "text": "Thực hiện tương tự bước kiểm tra nút nhấn, khi nhấn phím bất kỳ loa sẽ phát tiếng Bíp."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra giao tiếp > Kiểm tra cổng COM",
+      "text": "- Kết nối Datalogger với máy tính qua cổng COM.\n- Cấu hình phần mềm (Hercules/Terminal): **Baud 115200**, Parity None, Data 8, Stop 1.\n- Vào **TEST COMMUNICATION** -> Nhấn phím **1** để enable. Máy tính sẽ nhận dòng chữ “TEST USART1”."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra giao tiếp > Kiểm tra Giao tiếp RS232 – 1",
+      "text": "- Kết nối qua chân **37 - Rx1, 38 - Tx1, 39 - GND**.\n- Cấu hình phần mềm: **Baud 9600**, Parity None, Data 8, Stop 1.\n- Vào **TEST COMMUNICATION** -> Nhấn phím **2** để enable. Máy tính sẽ nhận dòng chữ “TEST USART5”."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra giao tiếp > Kiểm tra Giao tiếp RS232 – 2",
+      "text": "- Kết nối qua chân **40 - Rx2, 41 - Tx2, 42 - GND**.\n- Cấu hình phần mềm: **Baud 9600**, Parity None, Data 8, Stop 1.\n- Vào **TEST COMMUNICATION** -> Nhấn phím **3** để enable. Máy tính sẽ nhận dòng chữ “TEST USART2”."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Kiểm tra Data Logger > Kiểm tra giao tiếp > Kiểm tra Giao tiếp RS485",
+      "text": "- Kết nối qua chân **43 - A, 44 - B**.\n- Cấu hình phần mềm: **Baud 9600**, Parity None, Data 8, Stop 1.\n- Vào **TEST COMMUNICATION** -> Nhấn phím **4** để enable. Máy tính sẽ nhận dòng chữ “TEST USART3”.\n\n*Hình 27: Màn hình Test Communication*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Các sự cố và quy trình khắc phục > Datalogger",
+      "text": "| Sự cố | Cách khắc phục |\n| :--- | :--- |\n| **Dữ liệu không gửi lên Server HTTP** | Kiểm tra trạng thái kết nối mục 8.1. Kiểm tra Domain và ID Server (mục 6.3.6). Kiểm tra SIM (nhắn tin/gọi điện). |\n| **Dữ liệu không gửi lên Server FTP** | Kiểm tra kết nối FTP (mục 8.1). Kiểm tra đường truyền internet, modem, IP tĩnh của Sở TNMT theo Thông tư 10/2021. |\n| **Dữ liệu không gửi về máy tính qua RS485** | Kiểm tra chân A-B. Kiểm tra Device Manager (Driver RS485-USB). Kiểm tra chức năng RS485 (mục 8.7.4). |\n| **Máy lấy mẫu không hoạt động** | Kiểm tra kết nối vật lý. Kiểm tra cài đặt máy lấy mẫu EFCON. Kiểm tra I/O (mục 8.4). |\n| **Không nhận dữ liệu 4-20 mA** | Kiểm tra kết nối dây. Kiểm tra hiệu chuẩn kênh 4-20 mA (mục 6.3.2). |\n| **Không nhận dữ liệu RS232** | Kiểm tra kết nối với máy Gimat. Kiểm tra kênh truyền RS232 (mục 8.7.2). |\n\n*Lưu ý: Không tự ý tháo Datalogger khi chưa có hướng dẫn từ nhà sản xuất.*"
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Các sự cố và quy trình khắc phục > Phần mềm giám sát",
+      "text": "**Nguyên nhân phần mềm không nhận dữ liệu:**\n1. **Đường truyền RS485 trục trặc:** Kiểm tra chân A-B, kiểm tra thiết bị chuyển đổi RS485-USB trong Device Manager.\n2. **Cấu hình phần mềm sai:** Thiết lập lại thông số cổng COM như mục 7.2."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Các sự cố và quy trình khắc phục > Truyền nội bộ",
+      "text": "- Kiểm tra đường truyền vật lý RS485.\n- Kiểm tra nhận diện phần cứng trên máy tính.\n- Kiểm tra test chức năng RS485 (mục 8.7.4)."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Các sự cố và quy trình khắc phục > Truyền Online FTP",
+      "text": "- Kiểm tra trạng thái \"Send Complete\" tại mục 8.1.\n- Kiểm tra lại cấu hình Server FTP (mục 6.3.7).\n- Kiểm tra modem internet và tính tuân thủ Thông tư 10/2021."
+    },
+    {
+      "source": "HuongDanDatalogger_ABC2509_v250602_TT10 (2).md",
+      "heading": "Tùy biến Datalogger",
+      "text": "Theo từng dự án và yêu cầu cụ thể của khách hàng, Datalogger có thể được thay đổi về kết nối và cấu hình. Mọi yêu cầu phát sinh vui lòng liên hệ nhà cung cấp Datalogger để được hỗ trợ kỹ thuật."
+    }
+  ]
+}

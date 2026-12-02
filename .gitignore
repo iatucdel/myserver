@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/conversation_history.json
+data/*.tmp
+data/*.tmp.npy
