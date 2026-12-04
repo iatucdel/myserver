@@ -3,6 +3,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import threading
 import httpx
 from dotenv import load_dotenv
 
@@ -40,27 +41,31 @@ class ConversationMemory:
     ) -> None:
         self.max_messages = max_messages
         self._file_path = Path(file_path) if file_path is not None else None
+        self._lock = threading.RLock()
         self._sessions: dict[str, list[dict[str, str]]] = {}
         self._load()
 
     def _load(self) -> None:
-        if not self._file_path or not self._file_path.exists():
-            return
-        try:
-            content = self._file_path.read_text(encoding="utf-8").strip()
-            if not content:
+        with self._lock:
+            if not self._file_path or not self._file_path.exists():
                 return
-            data = json.loads(content)
-            if isinstance(data, dict):
-                self._sessions = data
-        except (OSError, json.JSONDecodeError) as e:
-            logger.warning("Could not load history from %s: %s", self._file_path, e)
+            try:
+                content = self._file_path.read_text(encoding="utf-8").strip()
+                if not content:
+                    return
+                data = json.loads(content)
+                if isinstance(data, dict):
+                    self._sessions = data
+            except (OSError, json.JSONDecodeError) as e:
+                logger.warning("Could not load history from %s: %s", self._file_path, e)
 
     def _save(self) -> None:
         if not self._file_path:
             return
         self._file_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp_path = self._file_path.with_suffix(".tmp")
+        tmp_path = self._file_path.with_name(
+            f"{self._file_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+        )
         tmp_path.write_text(
             json.dumps(self._sessions, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -68,22 +73,25 @@ class ConversationMemory:
         tmp_path.replace(self._file_path)
 
     def get_history(self, session_id: str) -> list[dict[str, str]]:
-        return list(self._sessions.get(session_id, []))
+        with self._lock:
+            return list(self._sessions.get(session_id, []))
 
     def append_turn(self, session_id: str, user_msg: str, assistant_msg: str) -> None:
         now = datetime.now().isoformat(timespec="seconds")
-        history = self._sessions.setdefault(session_id, [])
-        history.append({"role": "user", "content": user_msg, "timestamp": now})
-        history.append({"role": "assistant", "content": assistant_msg, "timestamp": now})
-        if len(history) > self.max_messages:
-            self._sessions[session_id] = history[-self.max_messages :]
-        self._save()
+        with self._lock:
+            history = self._sessions.setdefault(session_id, [])
+            history.append({"role": "user", "content": user_msg, "timestamp": now})
+            history.append({"role": "assistant", "content": assistant_msg, "timestamp": now})
+            if len(history) > self.max_messages:
+                self._sessions[session_id] = history[-self.max_messages :]
+            self._save()
 
     def clear(self, session_id: str) -> bool:
-        existed = self._sessions.pop(session_id, None) is not None
-        if existed:
-            self._save()
-        return existed
+        with self._lock:
+            existed = self._sessions.pop(session_id, None) is not None
+            if existed:
+                self._save()
+            return existed
 
 
 memory = ConversationMemory()
