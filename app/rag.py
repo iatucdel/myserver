@@ -1,6 +1,6 @@
 import argparse
 import asyncio
-from collections import Counter
+from collections import Counter, OrderedDict
 import json
 import logging
 import math
@@ -28,6 +28,17 @@ DEFAULT_EMBED_MODEL = "gemini-embedding-001"
 EMBED_DIM = 768
 MAX_CHUNK_CHARS = 1200
 EMBED_BATCH_SIZE = 50
+MAX_QUERY_CACHE_SIZE = 128
+
+_embed_http_client: httpx.AsyncClient | None = None
+
+
+def _get_embed_client() -> httpx.AsyncClient:
+    """Return a shared keep-alive AsyncClient for Gemini embedding requests."""
+    global _embed_http_client
+    if _embed_http_client is None or _embed_http_client.is_closed:
+        _embed_http_client = httpx.AsyncClient(timeout=60.0)
+    return _embed_http_client
 
 
 def _strip_accents_lower(text: str) -> str:
@@ -136,47 +147,47 @@ async def _embed_batch(
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:batchEmbedContents"
     all_vectors: list[list[float]] = []
+    client = _get_embed_client()
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        for start in range(0, len(texts), EMBED_BATCH_SIZE):
-            batch = texts[start : start + EMBED_BATCH_SIZE]
-            payload = {
-                "requests": [
-                    {
-                        "model": f"models/{model_name}",
-                        "content": {"parts": [{"text": text}]},
-                        "taskType": task_type,
-                        "outputDimensionality": EMBED_DIM,
-                    }
-                    for text in batch
-                ]
-            }
-            resp: httpx.Response | None = None
-            for attempt in range(3):
-                resp = await client.post(url, params={"key": api_key}, json=payload)
-                if resp.status_code in (429, 503) and attempt < 2:
-                    wait_s = 1.5 * (attempt + 1)
-                    logger.warning(
-                        "Gemini embedding returned %d; retrying in %.1fs",
-                        resp.status_code,
-                        wait_s,
-                    )
-                    await asyncio.sleep(wait_s)
-                    continue
-                if resp.is_error:
-                    raise RuntimeError(
-                        f"Gemini embedding error ({resp.status_code}): {resp.text[:300]}"
-                    )
-                break
-
-            assert resp is not None
-            embeddings = resp.json().get("embeddings", [])
-            if len(embeddings) != len(batch):
-                raise RuntimeError(
-                    f"Expected {len(batch)} embeddings, got {len(embeddings)}"
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        batch = texts[start : start + EMBED_BATCH_SIZE]
+        payload = {
+            "requests": [
+                {
+                    "model": f"models/{model_name}",
+                    "content": {"parts": [{"text": text}]},
+                    "taskType": task_type,
+                    "outputDimensionality": EMBED_DIM,
+                }
+                for text in batch
+            ]
+        }
+        resp: httpx.Response | None = None
+        for attempt in range(3):
+            resp = await client.post(url, params={"key": api_key}, json=payload)
+            if resp.status_code in (429, 503) and attempt < 2:
+                wait_s = 1.5 * (attempt + 1)
+                logger.warning(
+                    "Gemini embedding returned %d; retrying in %.1fs",
+                    resp.status_code,
+                    wait_s,
                 )
-            for item in embeddings:
-                all_vectors.append(item["values"])
+                await asyncio.sleep(wait_s)
+                continue
+            if resp.is_error:
+                raise RuntimeError(
+                    f"Gemini embedding error ({resp.status_code}): {resp.text[:300]}"
+                )
+            break
+
+        assert resp is not None
+        embeddings = resp.json().get("embeddings", [])
+        if len(embeddings) != len(batch):
+            raise RuntimeError(
+                f"Expected {len(batch)} embeddings, got {len(embeddings)}"
+            )
+        for item in embeddings:
+            all_vectors.append(item["values"])
 
     return _l2_normalize(np.asarray(all_vectors, dtype=np.float32))
 
@@ -231,6 +242,7 @@ class RAGStore:
         self._files_meta: dict[str, dict[str, int]] = {}
         self._chunks: list[dict[str, str]] = []
         self._embeddings: np.ndarray = np.zeros((0, EMBED_DIM), dtype=np.float32)
+        self._query_cache: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()
 
     def _scan_md_files(self) -> dict[str, dict[str, int]]:
         if not self.md_dir.exists():
@@ -324,6 +336,7 @@ class RAGStore:
             self._chunks = all_chunks
             self._files_meta = current_meta
             self._embeddings = embeddings
+            self._query_cache.clear()
             self._loaded = True
             self._save_to_disk()
 
@@ -337,6 +350,16 @@ class RAGStore:
                 "files": len(self._files_meta),
                 "chunks": len(self._chunks),
             }
+
+    async def max_lexical_score(self, query: str) -> float:
+        """Compute max CPU lexical overlap score without calling any remote API."""
+        if not query.strip():
+            return 0.0
+        await self.ensure_indexed(force=False)
+        if not self._chunks:
+            return 0.0
+        scores = _lexical_scores(query, self._chunks)
+        return float(scores.max()) if scores.size else 0.0
 
     async def search(
         self,
@@ -359,14 +382,23 @@ class RAGStore:
         if api_key and self._embeddings.shape[0] == len(self._chunks):
             try:
                 model_name = os.getenv("GEMINI_EMBED_MODEL", DEFAULT_EMBED_MODEL).strip()
-                q_vec = await _embed_batch(
-                    [query],
-                    task_type="RETRIEVAL_QUERY",
-                    api_key=api_key,
-                    model_name=model_name,
-                )
-                if q_vec.shape[0] == 1:
-                    dense_scores = self._embeddings @ q_vec[0]
+                cache_key = (model_name, query.strip().lower())
+                cached_vec = self._query_cache.get(cache_key)
+                if cached_vec is not None:
+                    self._query_cache.move_to_end(cache_key)
+                    dense_scores = self._embeddings @ cached_vec
+                else:
+                    q_vec = await _embed_batch(
+                        [query],
+                        task_type="RETRIEVAL_QUERY",
+                        api_key=api_key,
+                        model_name=model_name,
+                    )
+                    if q_vec.shape[0] == 1:
+                        self._query_cache[cache_key] = q_vec[0]
+                        if len(self._query_cache) > MAX_QUERY_CACHE_SIZE:
+                            self._query_cache.popitem(last=False)
+                        dense_scores = self._embeddings @ q_vec[0]
             except Exception as exc:
                 logger.warning("Dense embedding lookup failed; using lexical fallback: %s", exc)
 

@@ -384,7 +384,20 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         }
                     )
 
-                    reply, history_len = await chat_with_memory(memory_key, text)
+                    if discovery_task is not None and not discovery_task.done():
+                        try:
+                            await asyncio.wait_for(asyncio.shield(discovery_task), timeout=3.0)
+                        except (asyncio.TimeoutError, Exception):
+                            pass
+
+                    if mcp_client.tools or mcp_client.stm32_degraded:
+                        reply, history_len = await chat_with_memory(
+                            memory_key,
+                            text,
+                            mcp_client=mcp_client,
+                        )
+                    else:
+                        reply, history_len = await chat_with_memory(memory_key, text)
                     logger.info(
                         "Session %s | turn=%d | LLM reply (memory=%s, history=%d): %r",
                         session_id,

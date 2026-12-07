@@ -6,3 +6,4 @@ __pycache__/
 data/conversation_history.json
 data/*.tmp
 data/*.tmp.npy
+models/

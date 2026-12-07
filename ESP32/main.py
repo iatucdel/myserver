@@ -5,6 +5,7 @@ import sys
 
 from ESP32.audio_capture import MicAudioCapture
 from ESP32.audio_playback import SpeakerAudioPlayback
+from ESP32.mcp_simulator import ESP32MCPSimulator
 from ESP32.ws_client import ESP32WSClient
 
 
@@ -13,15 +14,17 @@ class DeviceMode(str, Enum):
     LISTENING = "LISTENING"  # Mode nghe: thu mic và stream Opus lên server
 
 
-async def run_esp32(ws_url: str, device_id: str) -> None:
+async def run_esp32(ws_url: str, device_id: str, enable_mcp: bool = True) -> None:
     """Run ESP32 simulator with explicit IDLE <-> LISTENING mode transitions."""
     mic = MicAudioCapture()
-    client = ESP32WSClient(ws_url=ws_url, device_id=device_id)
+    client = ESP32WSClient(ws_url=ws_url, device_id=device_id, enable_mcp=enable_mcp)
     loop = asyncio.get_running_loop()
 
     ack = await client.connect()
     speaker = SpeakerAudioPlayback(sample_rate=client.server_sample_rate)
-    print(f"[ESP32] Đã kết nối server! session_id={ack['session_id']}")
+    mcp_sim = ESP32MCPSimulator()
+    print(f"[ESP32] Đã kết nối server! session_id={ack['session_id']} mcp={enable_mcp}")
+    print(f"[ESP32 STATE] {mcp_sim.format_state_summary()}")
 
     mode = DeviceMode.IDLE
     enter_event = asyncio.Event()
@@ -30,7 +33,7 @@ async def run_esp32(ws_url: str, device_id: str) -> None:
     drain_task: asyncio.Task | None = None
 
     def print_idle_prompt() -> None:
-        print("[ESP32] Nhấn Enter để vào mode NGHE (gõ 'q' + Enter để thoát)...")
+        print("[ESP32] Nhấn Enter để NGHE | 's' xem trạng thái | 'f' bật/tắt lỗi STM32 | 'q' thoát...")
 
     def stop_speaker_sync() -> None:
         nonlocal tts_active, drain_task
@@ -109,6 +112,12 @@ async def run_esp32(ws_url: str, device_id: str) -> None:
                 enter_idle("Đã gửi câu hỏi lên server (đang chờ AI trả lời)", show_prompt=False)
             else:
                 enter_idle("Khoảng lặng lớn từ server")
+        elif msg_type == "mcp":
+            payload = msg.get("payload")
+            if isinstance(payload, dict):
+                resp_payload = mcp_sim.handle_request(payload)
+                if resp_payload is not None:
+                    loop.create_task(client.send_mcp_payload(resp_payload))
         elif msg_type == "error":
             print(f"\n[Server ERROR] {msg.get('message', '')}")
             if mode == DeviceMode.IDLE:
@@ -120,12 +129,23 @@ async def run_esp32(ws_url: str, device_id: str) -> None:
         nonlocal quit_requested
         while not quit_requested:
             line = await loop.run_in_executor(None, sys.stdin.readline)
-            if not line or line.strip().lower() in ("q", "quit", "exit"):
+            cmd = line.strip().lower() if line else "q"
+            if not line or cmd in ("q", "quit", "exit"):
                 quit_requested = True
                 enter_event.set()
                 mic.stop()
                 stop_speaker_sync()
                 break
+            if mode == DeviceMode.IDLE and cmd == "s":
+                print(f"[ESP32 STATE] {mcp_sim.format_state_summary()}")
+                print_idle_prompt()
+                continue
+            if mode == DeviceMode.IDLE and cmd == "f":
+                fault_active, recovery_payload = mcp_sim.toggle_simulated_fault()
+                if fault_active and enable_mcp and recovery_payload:
+                    await client.send_mcp_payload(recovery_payload)
+                print_idle_prompt()
+                continue
             enter_event.set()
 
     async def audio_sender() -> None:
@@ -142,7 +162,7 @@ async def run_esp32(ws_url: str, device_id: str) -> None:
     input_task = asyncio.create_task(input_watcher())
     sender_task = asyncio.create_task(audio_sender())
 
-    print("[ESP32] Đang ở mode THƯỜNG (IDLE). Nhấn Enter để vào mode NGHE (gõ 'q' + Enter để thoát)...")
+    print_idle_prompt()
 
     try:
         while not quit_requested:
@@ -175,9 +195,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="ESP32 Audio Capture & WS Client")
     parser.add_argument("--url", default="ws://127.0.0.1:8000/f3/v1/")
     parser.add_argument("--device-id", default="AA:BB:CC:DD:EE:FF")
+    parser.add_argument("--no-mcp", action="store_true", help="Disable Device-Side MCP responder")
     args = parser.parse_args()
     try:
-        asyncio.run(run_esp32(args.url, args.device_id))
+        asyncio.run(run_esp32(args.url, args.device_id, enable_mcp=not args.no_mcp))
     except KeyboardInterrupt:
         print("\n[ESP32] Đã ngắt kết nối.")
 

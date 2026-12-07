@@ -1,5 +1,6 @@
+import inspect
 import json
-from typing import Callable
+from typing import Any, Callable
 import websockets
 
 from app.opus_codec import OpusDecoder, OpusEncoder
@@ -14,11 +15,13 @@ class ESP32WSClient:
         device_id: str = "AA:BB:CC:DD:EE:FF",
         sample_rate: int = 16000,
         frame_duration_ms: int = 60,
+        enable_mcp: bool = True,
     ) -> None:
         self.ws_url = ws_url
         self.device_id = device_id
         self.sample_rate = sample_rate
         self.frame_duration_ms = frame_duration_ms
+        self.enable_mcp = enable_mcp
         self.server_sample_rate = 24000
         self.session_id: str | None = None
         self._ws = None
@@ -44,7 +47,7 @@ class ESP32WSClient:
                 "channels": 1,
                 "frame_duration": self.frame_duration_ms,
             },
-            "features": {"mcp": False, "aec": False},
+            "features": {"mcp": self.enable_mcp, "aec": False},
         }
         await self._ws.send(json.dumps(hello_msg))
         ack = json.loads(await self._ws.recv())
@@ -83,9 +86,23 @@ class ESP32WSClient:
         for opus_pkt in self._encoder.encode_frame(pcm_frame):
             await self._ws.send(opus_pkt)
 
+    async def send_mcp_payload(self, payload: dict[str, Any]) -> None:
+        """Send an MCP JSON-RPC 2.0 response or notification envelope to the server."""
+        if self._ws is None:
+            return
+        await self._ws.send(
+            json.dumps(
+                {
+                    "session_id": self.session_id,
+                    "type": "mcp",
+                    "payload": payload,
+                }
+            )
+        )
+
     async def receive_loop(
         self,
-        on_message: Callable[[dict], None],
+        on_message: Callable[[dict], Any],
         on_audio: Callable[[bytes], None] | None = None,
     ) -> None:
         """Listen for JSON control messages and binary Opus TTS frames from the server."""
@@ -94,7 +111,9 @@ class ESP32WSClient:
                 msg = json.loads(raw)
                 if msg.get("type") == "tts" and msg.get("state") == "start":
                     self.reset_decoder()
-                on_message(msg)
+                maybe_awaitable = on_message(msg)
+                if inspect.isawaitable(maybe_awaitable):
+                    await maybe_awaitable
             elif isinstance(raw, (bytes, bytearray)) and on_audio is not None:
                 pcm_bytes = self._decoder.decode_packet(bytes(raw))
                 if pcm_bytes:

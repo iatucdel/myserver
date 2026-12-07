@@ -13,6 +13,63 @@ DEFAULT_CALL_TIMEOUT_S = 15.0
 MAX_TOOLS_LIST_PAGES = 20
 
 _INVALID_TOOL_CHARS = re.compile(r"[^a-zA-Z0-9_-]+")
+_GEMINI_ALLOWED_SCHEMA_KEYS = {
+    "type",
+    "description",
+    "properties",
+    "required",
+    "enum",
+    "items",
+    "minimum",
+    "maximum",
+    "nullable",
+}
+
+
+def _sanitize_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
+    """Recursively strip JSON Schema keys unsupported by Gemini functionDeclarations."""
+    if not isinstance(schema, dict):
+        return {}
+
+    cleaned: dict[str, Any] = {}
+    for key, value in schema.items():
+        if key not in _GEMINI_ALLOWED_SCHEMA_KEYS:
+            continue
+
+        if key == "type":
+            if isinstance(value, list):
+                non_null = [v for v in value if v != "null"]
+                if non_null:
+                    cleaned["type"] = non_null[0]
+                if "null" in value:
+                    cleaned["nullable"] = True
+            elif isinstance(value, str):
+                cleaned["type"] = value
+        elif key == "properties" and isinstance(value, dict):
+            cleaned_props: dict[str, Any] = {}
+            for prop_name, prop_schema in value.items():
+                if isinstance(prop_schema, dict):
+                    cleaned_props[prop_name] = _sanitize_schema_for_gemini(prop_schema)
+            cleaned["properties"] = cleaned_props
+        elif key == "items" and isinstance(value, dict):
+            cleaned["items"] = _sanitize_schema_for_gemini(value)
+        elif key == "required" and isinstance(value, list):
+            cleaned["required"] = [str(item) for item in value]
+        else:
+            cleaned[key] = value
+
+    if "required" in cleaned:
+        props = cleaned.get("properties")
+        if isinstance(props, dict) and props:
+            filtered_req = [r for r in cleaned["required"] if r in props]
+            if filtered_req:
+                cleaned["required"] = filtered_req
+            else:
+                cleaned.pop("required", None)
+        else:
+            cleaned.pop("required", None)
+
+    return cleaned
 
 
 class MCPCallError(RuntimeError):
@@ -38,6 +95,19 @@ class MCPTool:
                 "parameters": self.input_schema,
             },
         }
+
+    def to_gemini_declaration(self) -> dict[str, Any]:
+        """Return Gemini functionDeclarations entry compatible with generateContent API."""
+        decl: dict[str, Any] = {
+            "name": self.sanitized_name,
+            "description": self.description or self.original_name,
+        }
+        sanitized = _sanitize_schema_for_gemini(self.input_schema)
+        if isinstance(sanitized.get("properties"), dict) and sanitized["properties"]:
+            if "type" not in sanitized:
+                sanitized["type"] = "object"
+            decl["parameters"] = sanitized
+        return decl
 
 
 def sanitize_tool_name(name: str) -> str:
@@ -109,8 +179,12 @@ class DeviceMCPClient:
         return name
 
     def get_tools_for_llm(self) -> list[dict[str, Any]]:
-        """Return all discovered device tools formatted for LLM function calling."""
+        """Return all discovered device tools formatted for OpenAI-compatible function calling."""
         return [tool.to_openai_schema() for tool in self._tools.values()]
+
+    def get_tools_for_gemini(self) -> list[dict[str, Any]]:
+        """Return all discovered device tools formatted for Gemini functionDeclarations."""
+        return [tool.to_gemini_declaration() for tool in self._tools.values()]
 
     async def _send_request(
         self,
