@@ -132,3 +132,40 @@ def test_ws_barge_in_during_llm_discards_stale_tts() -> None:
 
     assert recorded_keys == ["aa:bb:cc:dd:ee:ff"]
     tts_mock.assert_not_called()
+
+
+def test_ws_text_chat_and_config_toggle() -> None:
+    app = create_app()
+    client = TestClient(app)
+    recorded_calls: list[tuple[str, str]] = []
+
+    async def fake_chat_with_memory(key: str, text: str) -> tuple[str, int]:
+        recorded_calls.append((key, text))
+        return "Không có lỗi STM32", 2
+
+    with patch("app.ws_server.chat_with_memory", side_effect=fake_chat_with_memory):
+        with client.websocket_connect(
+            "/f3/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
+        ) as ws:
+            ws.send_json({"type": "config", "tts_enabled": False})
+            ws.send_json(
+                {
+                    "type": "text",
+                    "text": "Kiểm tra lỗi STM32",
+                    "tts_enabled": False,
+                }
+            )
+
+            msg_start = ws.receive_json()
+            msg_sentence = ws.receive_json()
+            msg_stop = ws.receive_json()
+
+            assert msg_start["type"] == "tts"
+            assert msg_start["state"] == "start"
+            assert msg_sentence["type"] == "tts"
+            assert msg_sentence["state"] == "sentence_start"
+            assert msg_sentence["text"] == "Không có lỗi STM32"
+            assert msg_stop["type"] == "tts"
+            assert msg_stop["state"] == "stop"
+
+    assert recorded_calls == [("aa:bb:cc:dd:ee:ff", "Kiểm tra lỗi STM32")]

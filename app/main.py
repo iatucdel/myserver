@@ -22,8 +22,24 @@ class ChatResponse(BaseModel):
     history_length: int
 
 
+LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+
+def _ensure_app_logging() -> None:
+    """Ensure INFO logs for `app.*` modules emit even under `uvicorn --reload`."""
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    app_logger = logging.getLogger("app")
+    app_logger.setLevel(logging.INFO)
+    root = logging.getLogger()
+    if not root.handlers and not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        app_logger.addHandler(handler)
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    _ensure_app_logging()
     application = FastAPI(title="myserver", version="0.1.0")
 
     @application.post("/chat", response_model=ChatResponse)
@@ -59,10 +75,7 @@ app = create_app()
 
 def main() -> None:
     """Application entry point."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+    _ensure_app_logging()
     host = os.getenv("SERVER_HOST", "0.0.0.0")
     port = int(os.getenv("SERVER_PORT", "8000"))
     uvicorn.run("app.main:app", host=host, port=port, reload=True)

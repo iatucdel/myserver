@@ -21,6 +21,13 @@ SYSTEM_PROMPT = (
     "Khi có các công cụ (MCP tools) của thiết bị ESP32/STM32, hãy chủ động gọi tool "
     "để đọc dữ liệu cảm biến thời gian thực, kiểm tra lỗi phần cứng hoặc điều khiển thiết bị "
     "thay vì đoán hay tự bịa số liệu. "
+    "Phân biệt rõ thiết bị mục tiêu khi chọn MCP tool: "
+    "(1) Với màn hình / đèn nền STM32 (datalogger): gọi `stm32_control_datalogger` với `action='set_backlight'` (`param_int=0` để tắt, `param_int=1` để bật). "
+    "(2) Với reset STM32: gọi `stm32_control_datalogger` với `action='reset_mcu'`; xóa lỗi STM32: `action='clear_faults'`; bật/tắt ghi log STM32: `action='set_logging'` (`param_int=1`/`0`). "
+    "(3) Với màn hình AMOLED của ESP32: gọi `self_board_sleep` (`wake=false` để tắt/ngủ, `wake=true` để bật), `self_board_set_brightness` hoặc `self_screen_set_brightness`. "
+    "NGUYÊN TẮC TRUNG THỰC BẮT BUỘC: Không bao giờ khẳng định đã thực hiện xong một hành động (tắt màn hình, reset, đổi âm lượng/độ sáng, xóa lỗi...) "
+    "nếu bạn chưa thực sự gọi MCP tool tương ứng trong lượt này và nhận về kết quả thành công (`success=true`, `status=0` hoặc `true`). "
+    "Nếu không có tool khả dụng hoặc tool trả về lỗi/timeout, hãy thông báo rõ lỗi thật cho người dùng chứ không tự bịa là đã làm xong. "
     "Khi có 'Tài liệu tham khảo liên quan', hãy bám sát thông số, sơ đồ chân, "
     "quy trình và mã lỗi trong tài liệu đó để giải thích kỹ thuật và hướng dẫn khắc phục. "
     "Trước khi thực hiện thao tác gây gián đoạn hoặc thay đổi cấu hình mạng như "
@@ -170,11 +177,12 @@ async def _execute_mcp_tool(
         output_text = await mcp_client.call_tool(name, arguments)
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
-            "Session %s | MCP tool '%s' completed in %.0fms (args=%s)",
+            "Session %s | MCP tool '%s' completed in %.0fms (args=%s, result=%r)",
             mcp_client.session_id,
             name,
             elapsed_ms,
             arguments,
+            output_text[:240],
         )
         return {"result": output_text}
     except MCPCallError as exc:
@@ -384,6 +392,12 @@ async def call_gemini(
     client = _get_http_client()
 
     last_text = ""
+    logger.info(
+        "Gemini request: model=%s tools=%d history=%d",
+        model_name,
+        len(gemini_tools),
+        len(history or []),
+    )
     for round_idx in range(MAX_TOOL_ROUNDS + 1):
         payload: dict[str, Any] = {
             "system_instruction": {"parts": [{"text": system_prompt}]},
@@ -429,7 +443,17 @@ async def call_gemini(
             if isinstance(p, dict) and isinstance(p.get("functionCall"), dict)
         ]
         if not function_calls or round_idx >= MAX_TOOL_ROUNDS:
+            logger.info(
+                "Gemini round %d -> direct text reply (no tool call)",
+                round_idx,
+            )
             return _extract_gemini_text(parts) or last_text
+        logger.info(
+            "Gemini round %d -> %d tool call(s): %s",
+            round_idx,
+            len(function_calls),
+            [fc.get("name") for fc in function_calls],
+        )
 
         # Preserve full candidate_content verbatim (including Gemini 3 thoughtSignature)
         contents.append(candidate_content)
@@ -474,6 +498,12 @@ async def call_groq(
     client = _get_http_client()
 
     last_text = ""
+    logger.info(
+        "Groq request: model=%s tools=%d history=%d",
+        model_name,
+        len(groq_tools),
+        len(history or []),
+    )
     for round_idx in range(MAX_TOOL_ROUNDS + 1):
         payload: dict[str, Any] = {"model": model_name, "messages": messages}
         if groq_tools and round_idx < MAX_TOOL_ROUNDS:
@@ -501,7 +531,17 @@ async def call_groq(
 
         tool_calls = assistant_msg.get("tool_calls") or []
         if not tool_calls or round_idx >= MAX_TOOL_ROUNDS:
+            logger.info(
+                "Groq round %d -> direct text reply (no tool call)",
+                round_idx,
+            )
             return content_text or last_text
+        logger.info(
+            "Groq round %d -> %d tool call(s): %s",
+            round_idx,
+            len(tool_calls),
+            [(tc.get("function") or {}).get("name") for tc in tool_calls],
+        )
 
         messages.append(assistant_msg)
         for tc in tool_calls:
