@@ -84,13 +84,21 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "stm32_control_datalogger",
-        "description": "Control STM32 Datalogger (action: start_log, stop_log, set_interval, clear_faults, reset_mcu)",
+        "description": "Control STM32 Datalogger (action: start_log, stop_log, set_logging, set_backlight, set_interval, clear_faults, reset_mcu)",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["start_log", "stop_log", "set_interval", "clear_faults", "reset_mcu"],
+                    "enum": [
+                        "start_log",
+                        "stop_log",
+                        "set_logging",
+                        "set_backlight",
+                        "set_interval",
+                        "clear_faults",
+                        "reset_mcu",
+                    ],
                 },
                 "param_int": {"type": "integer"},
                 "param_float": {"type": "number"},
@@ -130,6 +138,7 @@ class ESP32MCPSimulator:
             "flow_m3h": 42.3,
             "rs485_ok": True,
             "logging_active": True,
+            "stm32_backlight": True,
             "interval_s": 5,
             "records_stored": 1248,
             "mcu_reset_count": 0,
@@ -304,7 +313,10 @@ class ESP32MCPSimulator:
 
         if tool_name in ("self.board.set_sleep_mode", "self.board.sleep"):
             old_val = s["sleep_mode"]
-            new_val = bool(args.get("enable", True))
+            if "wake" in args:
+                new_val = not bool(args["wake"])
+            else:
+                new_val = bool(args.get("enable", True))
             s["sleep_mode"] = new_val
             self.log(f"[ESP32 STATE] sleep_mode: {old_val} -> {new_val}")
             return {"ok": True, "sleep_mode": new_val}, False
@@ -334,6 +346,12 @@ class ESP32MCPSimulator:
             elif action == "stop_log":
                 s["logging_active"] = False
                 self.log("[ESP32 STATE] STM32 logging_active: False")
+            elif action == "set_logging":
+                s["logging_active"] = bool(int(args.get("param_int", 1)))
+                self.log(f"[ESP32 STATE] STM32 logging_active: {s['logging_active']}")
+            elif action == "set_backlight":
+                s["stm32_backlight"] = bool(int(args.get("param_int", 1)))
+                self.log(f"[ESP32 STATE] STM32 backlight: {s['stm32_backlight']}")
             elif action == "set_interval":
                 old_int = s["interval_s"]
                 new_int = max(1, int(args.get("param_int", old_int)))
@@ -354,6 +372,7 @@ class ESP32MCPSimulator:
                 "ok": True,
                 "action": action,
                 "logging_active": s["logging_active"],
+                "stm32_backlight": s["stm32_backlight"],
                 "interval_s": s["interval_s"],
                 "fault_count": len(s["faults"]),
                 "mcu_reset_count": s["mcu_reset_count"],

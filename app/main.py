@@ -35,13 +35,19 @@ class ChatResponse(BaseModel):
     history_length: int
 
 
+LOG_FORMAT = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+
+
 def _configure_logging() -> None:
-    root_logger = logging.getLogger()
-    if not root_logger.handlers:
-        logging.basicConfig(
-            level=logging.INFO,
-            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        )
+    """Ensure INFO logs for `app.*` emit under `uvicorn --reload` while silencing noisy HTTP logs."""
+    logging.basicConfig(level=logging.INFO, format=LOG_FORMAT)
+    app_logger = logging.getLogger("app")
+    app_logger.setLevel(logging.INFO)
+    root = logging.getLogger()
+    if not root.handlers and not app_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        app_logger.addHandler(handler)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     logging.getLogger("httpcore").setLevel(logging.WARNING)
 
@@ -64,6 +70,7 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    _configure_logging()
     application = FastAPI(title="myserver", version="0.2.0", lifespan=lifespan)
 
     application.add_middleware(

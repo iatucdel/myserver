@@ -383,6 +383,28 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
             }
         )
 
+    async def _run_chat_with_mcp(turn_id: int, text: str) -> tuple[str, int]:
+        if discovery_task is not None and not discovery_task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(discovery_task), timeout=5.0)
+            except (asyncio.TimeoutError, Exception):
+                pass
+
+        if mcp_client.tools or mcp_client.stm32_degraded:
+            return await chat_with_memory(
+                memory_key,
+                text,
+                mcp_client=mcp_client,
+            )
+
+        logger.warning(
+            "Session %s | No MCP tools available for turn=%d (discovery_task_done=%s)",
+            session_id,
+            turn_id,
+            discovery_task.done() if discovery_task is not None else "none",
+        )
+        return await chat_with_memory(memory_key, text)
+
     async def stt_worker() -> None:
         """Process completed utterances asynchronously so WebSocket receive never blocks."""
         nonlocal processing_count, idle_silence_ms
@@ -438,20 +460,7 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         }
                     )
 
-                    if discovery_task is not None and not discovery_task.done():
-                        try:
-                            await asyncio.wait_for(asyncio.shield(discovery_task), timeout=3.0)
-                        except (asyncio.TimeoutError, Exception):
-                            pass
-
-                    if mcp_client.tools or mcp_client.stm32_degraded:
-                        reply, history_len = await chat_with_memory(
-                            memory_key,
-                            text,
-                            mcp_client=mcp_client,
-                        )
-                    else:
-                        reply, history_len = await chat_with_memory(memory_key, text)
+                    reply, history_len = await _run_chat_with_mcp(turn_id, text)
                     active_session.last_reply = reply
                     active_session.turn_count += 1
                     active_session.touch()
@@ -514,6 +523,68 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                 utterance_queue.task_done()
 
     worker_task = asyncio.create_task(stt_worker())
+    text_tasks: set[asyncio.Task[None]] = set()
+
+    async def _handle_text_turn(turn_id: int, text: str, reply_tts: bool) -> None:
+        cancel_event = turn_ctrl.get_cancel_event(turn_id)
+        try:
+            active_session.last_stt = text
+            active_session.touch()
+            session_registry.emit(
+                "voice",
+                f"Text: {text}",
+                session_id=session_id,
+                device_id=device_id or "unknown",
+            )
+            reply, history_len = await _run_chat_with_mcp(turn_id, text)
+            active_session.last_reply = reply
+            active_session.turn_count += 1
+            active_session.touch()
+            session_registry.emit(
+                "voice",
+                f"AI: {reply}",
+                session_id=session_id,
+                device_id=device_id or "unknown",
+            )
+
+            logger.info(
+                "Session %s | text turn=%d | LLM reply (memory=%s, history=%d): %r",
+                session_id,
+                turn_id,
+                memory_key,
+                history_len,
+                reply,
+            )
+
+            if not turn_ctrl.is_current(turn_id):
+                return
+
+            await stream_reply_as_tts_sentences(
+                websocket=websocket,
+                session_id=session_id,
+                reply=reply,
+                tts_enabled=reply_tts,
+                abort_event=cancel_event,
+            )
+        except Exception as e:
+            err_msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+            logger.error("Text chat error in session %s (turn=%d): %s", session_id, turn_id, err_msg)
+            session_registry.emit(
+                "voice",
+                f"Lỗi Text Chat: {err_msg}",
+                level="error",
+                session_id=session_id,
+                device_id=device_id or "unknown",
+            )
+            if turn_ctrl.is_current(turn_id):
+                try:
+                    await websocket.send_json(
+                        {"type": "error", "message": err_msg, "session_id": session_id}
+                    )
+                except Exception:
+                    pass
+        finally:
+            turn_ctrl.cleanup(turn_id)
 
     try:
         while True:
@@ -634,6 +705,33 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         new_turn,
                     )
 
+                elif msg_type == "config":
+                    if "tts_enabled" in data:
+                        tts_enabled = bool(data.get("tts_enabled"))
+                        logger.info("Session %s | Updated tts_enabled=%s", session_id, tts_enabled)
+
+                elif msg_type == "text":
+                    text_msg = str(data.get("text", "")).strip()
+                    if text_msg:
+                        reply_tts = bool(data.get("tts_enabled", tts_enabled))
+                        tts_enabled = reply_tts
+                        is_listening = False
+                        active_session.is_listening = False
+                        idle_silence_ms = 0
+                        segmenter.reset_audio_states()
+                        manual_buffer.clear()
+                        new_turn = turn_ctrl.bump()
+                        logger.info(
+                            "Session %s | Text chat (turn=%d, tts=%s): %r",
+                            session_id,
+                            new_turn,
+                            reply_tts,
+                            text_msg,
+                        )
+                        task = asyncio.create_task(_handle_text_turn(new_turn, text_msg, reply_tts))
+                        text_tasks.add(task)
+                        task.add_done_callback(text_tasks.discard)
+
             elif "bytes" in message and message["bytes"] is not None and is_listening:
                 pcm_frame = decoder.decode_packet(message["bytes"])
                 if not pcm_frame:
@@ -680,6 +778,14 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
             discovery_task.cancel()
             try:
                 await discovery_task
+            except asyncio.CancelledError:
+                pass
+        for task in list(text_tasks):
+            if not task.done():
+                task.cancel()
+        for task in list(text_tasks):
+            try:
+                await task
             except asyncio.CancelledError:
                 pass
         worker_task.cancel()
