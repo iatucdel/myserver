@@ -84,27 +84,91 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "stm32_control_datalogger",
-        "description": "Control STM32 Datalogger (action: start_log, stop_log, set_logging, set_backlight, set_interval, clear_faults, reset_mcu)",
+        "description": "Control STM32 Datalogger (ping, read_channel, set_logging, clear_faults, set_backlight, inject_fault, reset_mcu, disable_channel, get_channel_config, factory_reset, get_config_version, flush_config_nvs, set_output, get_output_state)",
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
                     "enum": [
+                        "ping",
+                        "read_channel",
+                        "set_logging",
+                        "clear_faults",
+                        "set_backlight",
+                        "inject_fault",
+                        "reset_mcu",
+                        "disable_channel",
+                        "get_channel_config",
+                        "factory_reset",
+                        "get_config_version",
+                        "flush_config_nvs",
+                        "set_output",
+                        "get_output_state",
                         "start_log",
                         "stop_log",
-                        "set_logging",
-                        "set_backlight",
                         "set_interval",
-                        "clear_faults",
-                        "reset_mcu",
                     ],
                 },
-                "param_int": {"type": "integer"},
-                "param_float": {"type": "number"},
+                "param_int": {"type": "integer", "minimum": 0, "maximum": 65535},
+                "param_float": {"type": "string"},
                 "param_str": {"type": "string"},
             },
             "required": ["action"],
+        },
+    },
+    {
+        "name": "stm32_config_channel",
+        "description": "Configure or re-enable STM32 channel (CH1..CH17) using 0x13 proposal (default) or 0x10 direct mode",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "channel_id": {"type": "integer", "minimum": 1, "maximum": 17},
+                "apply_mode": {"type": "string", "enum": ["proposal", "direct"]},
+                "flush_nvs": {"type": "boolean"},
+                "is_enabled": {"type": "boolean"},
+                "interface_mode": {"type": "string"},
+                "sample_interval_ms": {"type": "integer", "minimum": 50, "maximum": 60000},
+                "metric_type": {"type": "string"},
+                "unit_type": {"type": "string"},
+                "calib_type": {"type": "string"},
+                "scale_a": {"type": "string"},
+                "offset_b": {"type": "string"},
+                "modbus_slave_id": {"type": "integer"},
+                "modbus_fc": {"type": "integer", "enum": [3, 4]},
+                "modbus_reg_addr": {"type": "integer"},
+                "modbus_reg_count": {"type": "integer", "enum": [1, 2]},
+                "modbus_data_type": {"type": "integer"},
+                "modbus_byte_swap": {"type": "integer"},
+                "modbus_scale": {"type": "string"},
+                "alarm_low": {"type": "string"},
+                "alarm_high": {"type": "string"},
+                "alarm_hysteresis": {"type": "string"},
+            },
+            "required": ["channel_id"],
+        },
+    },
+    {
+        "name": "stm32_get_channel_config",
+        "description": "Read detailed channel configuration (0x12/0x92) for STM32 channel 1..18",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "channel_id": {"type": "integer", "minimum": 1, "maximum": 18}
+            },
+            "required": ["channel_id"],
+        },
+    },
+    {
+        "name": "stm32_set_pin",
+        "description": "Change STM32 HMI menu PIN remotely (requires user confirmation)",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "current_pin": {"type": "string"},
+                "new_pin": {"type": "string"},
+            },
+            "required": ["current_pin", "new_pin"],
         },
     },
 ]
@@ -143,6 +207,25 @@ class ESP32MCPSimulator:
             "records_stored": 1248,
             "mcu_reset_count": 0,
             "faults": [],
+            "config_version": 1,
+            "pin": "0000",
+            "outputs": {12: False, 13: False, 14: False},
+            "last_proposal": None,
+            "channels_config": {
+                1: {
+                    "channel_id": 1,
+                    "is_enabled": True,
+                    "interface_mode": "adc",
+                    "sample_interval_ms": 1000,
+                    "metric_type": "temperature",
+                    "unit_type": "C",
+                    "calib_type": "linear",
+                    "adc": {"scale_a": "100.0", "offset_b": "0.0"},
+                    "alarm_low": "0.0",
+                    "alarm_high": "50.0",
+                    "alarm_hysteresis": "1.0",
+                }
+            },
         }
     )
 
@@ -338,9 +421,97 @@ class ESP32MCPSimulator:
         if tool_name == "stm32_get_faults":
             return {"fault_count": len(s["faults"]), "faults": s["faults"], "rs485_ok": s["rs485_ok"]}, False
 
+        if tool_name == "stm32_config_channel":
+            ch_id = int(args.get("channel_id", 0))
+            if ch_id < 1 or ch_id > 17:
+                return f"Invalid channel_id: {ch_id} (allowed 1..17)", True
+            apply_mode = str(args.get("apply_mode", "proposal")).strip().lower()
+            interface_mode = str(args.get("interface_mode", "adc")).strip().lower()
+            cfg = {
+                "channel_id": ch_id,
+                "is_enabled": bool(args.get("is_enabled", True)),
+                "interface_mode": interface_mode,
+                "sample_interval_ms": max(50, min(60000, int(args.get("sample_interval_ms", 1000)))),
+                "metric_type": str(args.get("metric_type", "voltage")),
+                "unit_type": str(args.get("unit_type", "V")),
+                "calib_type": str(args.get("calib_type", "auto")),
+                "alarm_low": str(args.get("alarm_low", "0.0")),
+                "alarm_high": str(args.get("alarm_high", "0.0")),
+                "alarm_hysteresis": str(args.get("alarm_hysteresis", "0.0")),
+            }
+            if interface_mode == "rs485":
+                cfg["modbus"] = {
+                    "slave_id": int(args.get("modbus_slave_id", 1)),
+                    "function_code": int(args.get("modbus_fc", 3)),
+                    "register_addr": int(args.get("modbus_reg_addr", 0)),
+                    "reg_count": int(args.get("modbus_reg_count", 1)),
+                    "data_type": int(args.get("modbus_data_type", 0)),
+                    "byte_swap_mode": int(args.get("modbus_byte_swap", 0)),
+                    "scale_factor": str(args.get("modbus_scale", "1.0")),
+                }
+            else:
+                cfg["adc"] = {
+                    "scale_a": str(args.get("scale_a", "1.0")),
+                    "offset_b": str(args.get("offset_b", "0.0")),
+                }
+
+            if apply_mode == "direct":
+                s["channels_config"][ch_id] = cfg
+                s["config_version"] += 1
+                self.log(f"[ESP32 STATE] STM32 CH{ch_id} applied directly (0x10)")
+                return {
+                    "success": True,
+                    "applied": True,
+                    "pending_confirmation": False,
+                    "channel_id": ch_id,
+                    "flush_nvs": bool(args.get("flush_nvs", True)),
+                    "config": cfg,
+                }, False
+
+            s["last_proposal"] = {"channel_id": ch_id, "status": "PENDING", "config": cfg}
+            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal sent to LCD (0x13, pending ENTER/BACK)")
+            return {
+                "success": True,
+                "applied": False,
+                "pending_confirmation": True,
+                "channel_id": ch_id,
+                "message": "Proposal displayed on STM32 LCD; waiting for ENTER/BACK confirmation (up to 60s).",
+            }, False
+
+        if tool_name == "stm32_get_channel_config":
+            ch_id = int(args.get("channel_id", 0))
+            if ch_id < 1 or ch_id > 18:
+                return f"Invalid channel_id: {ch_id}", True
+            cfg = s["channels_config"].get(ch_id)
+            if cfg is None:
+                return {
+                    "channel_id": ch_id,
+                    "is_enabled": False,
+                    "interface_mode": "disabled",
+                    "sample_interval_ms": 1000,
+                }, False
+            return cfg, False
+
+        if tool_name == "stm32_set_pin":
+            current_pin = str(args.get("current_pin", ""))
+            new_pin = str(args.get("new_pin", ""))
+            if current_pin != s["pin"]:
+                return {"success": False, "error": "Current PIN mismatch"}, True
+            if not (new_pin.isdigit() and 4 <= len(new_pin) <= 6):
+                return {"success": False, "error": "new_pin must be 4-6 digits"}, True
+            s["pin"] = new_pin
+            self.log("[ESP32 STATE] STM32 menu PIN updated")
+            return {"success": True, "source": 1, "status": 0}, False
+
         if tool_name == "stm32_control_datalogger":
             action = str(args.get("action", "")).strip().lower()
-            if action == "start_log":
+            extra: dict[str, Any] = {}
+            if action == "ping":
+                self.log("[ESP32 STATE] STM32 ping OK")
+            elif action == "read_channel":
+                ch_id = int(args.get("param_int", 1))
+                extra = {"channel_id": ch_id, "status": 1, "value": s["temp_c"] if ch_id == 1 else 0.0}
+            elif action == "start_log":
                 s["logging_active"] = True
                 self.log("[ESP32 STATE] STM32 logging_active: True")
             elif action == "stop_log":
@@ -361,21 +532,66 @@ class ESP32MCPSimulator:
                 s["faults"] = []
                 s["rs485_ok"] = True
                 self.log("[ESP32 STATE] STM32 faults cleared (rs485_ok=True)")
+            elif action == "inject_fault":
+                code = int(args.get("param_int", 4097))
+                op = str(args.get("param_str", "set")).strip().lower()
+                if op == "clear":
+                    s["faults"] = [f for f in s["faults"] if f.get("code") != code]
+                else:
+                    s["faults"].append({"code": code, "code_hex": hex(code), "severity": "CRITICAL"})
             elif action == "reset_mcu":
                 s["mcu_reset_count"] += 1
                 s["faults"] = []
                 s["rs485_ok"] = True
                 self.log(f"[ESP32 STATE] STM32 reset_mcu executed (count={s['mcu_reset_count']})")
+            elif action == "disable_channel":
+                ch_id = int(args.get("param_int", 0))
+                if ch_id == 18:
+                    return "Cannot disable CH18 (ESP32 UART link)", True
+                if ch_id in s["channels_config"]:
+                    s["channels_config"][ch_id]["is_enabled"] = False
+                s["config_version"] += 1
+            elif action == "get_channel_config":
+                ch_id = int(args.get("param_int", 1))
+                extra = {"channel_id": ch_id, "config": s["channels_config"].get(ch_id)}
+            elif action == "factory_reset":
+                s["channels_config"] = {}
+                s["config_version"] += 1
+            elif action == "get_config_version":
+                extra = {
+                    "config_version": s["config_version"],
+                    "active_channels_count": sum(
+                        1 for c in s["channels_config"].values() if c.get("is_enabled")
+                    ),
+                }
+            elif action == "flush_config_nvs":
+                extra = {"flushed": True}
+            elif action == "set_output":
+                ch_id = int(args.get("param_int", 12))
+                if ch_id not in (12, 13, 14):
+                    return f"Invalid output channel_id: {ch_id}", True
+                val_str = str(args.get("param_str", "0")).strip().lower()
+                s["outputs"][ch_id] = val_str in ("1", "on", "true")
+                extra = {"channel_id": ch_id, "state": s["outputs"][ch_id]}
+            elif action == "get_output_state":
+                ch_id = int(args.get("param_int", 12))
+                if ch_id not in (12, 13, 14):
+                    return f"Invalid output channel_id: {ch_id}", True
+                extra = {"channel_id": ch_id, "state": s["outputs"].get(ch_id, False)}
             else:
                 return f"Unsupported STM32 action: {action}", True
-            return {
+            resp = {
                 "ok": True,
+                "status": 3,
+                "result_code": 0,
                 "action": action,
                 "logging_active": s["logging_active"],
                 "stm32_backlight": s["stm32_backlight"],
                 "interval_s": s["interval_s"],
                 "fault_count": len(s["faults"]),
                 "mcu_reset_count": s["mcu_reset_count"],
-            }, False
+            }
+            resp.update(extra)
+            return resp, False
 
         return f"Unknown MCP tool: {tool_name}", True

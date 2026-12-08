@@ -307,3 +307,88 @@ def test_ws_mcp_handshake_discovery_and_stm32_recovery() -> None:
         pong = ws.receive_json()
         assert pong["type"] == "pong"
         assert pong["session_id"] == session_id
+
+
+def test_mcp_proposal_result_push_and_long_timeout() -> None:
+    from unittest.mock import patch
+    from app.mcp_client import DEFAULT_CALL_TIMEOUT_S, LONG_CALL_TIMEOUT_S
+
+    async def _run() -> None:
+        proposal_events: list[dict[str, Any]] = []
+        recorded_timeouts: list[float] = []
+
+        async def on_proposal(data: dict[str, Any]) -> None:
+            proposal_events.append(data)
+
+        async def fake_send(msg: dict[str, Any]) -> None:
+            payload = msg["payload"]
+            if payload["method"] == "tools/call":
+                asyncio.create_task(
+                    client.handle_incoming(
+                        {
+                            "jsonrpc": "2.0",
+                            "id": payload["id"],
+                            "result": {
+                                "content": [{"type": "text", "text": json.dumps({"success": True})}],
+                                "isError": False,
+                            },
+                        }
+                    )
+                )
+
+        client = DeviceMCPClient(
+            session_id="sess-proposal",
+            send_json=fake_send,
+            on_stm32_proposal_result=on_proposal,
+        )
+        client._register_tool(
+            {
+                "name": "stm32_config_channel",
+                "description": "Config channel",
+                "inputSchema": {"type": "object", "properties": {"channel_id": {"type": "integer"}}},
+            }
+        )
+        client._register_tool(
+            {
+                "name": "self.board.get_status",
+                "description": "Board status",
+                "inputSchema": {"type": "object", "properties": {}},
+            }
+        )
+        assert client.get_tool("self_board_get_status") is not None
+        assert client.get_tool("stm32_config_channel") is not None
+
+        orig_send_req = client._send_request
+
+        async def spy_send_request(
+            method: str,
+            params: dict[str, Any] | None = None,
+            timeout: float = DEFAULT_CALL_TIMEOUT_S,
+        ) -> Any:
+            recorded_timeouts.append(timeout)
+            return await orig_send_req(method, params, timeout=timeout)
+
+        with patch.object(client, "_send_request", side_effect=spy_send_request):
+            await client.call_tool("stm32_config_channel", {"channel_id": 1})
+            await client.call_tool("self_board_get_status", {})
+
+        assert recorded_timeouts == [LONG_CALL_TIMEOUT_S, DEFAULT_CALL_TIMEOUT_S]
+
+        await client.handle_incoming(
+            {
+                "stm32_proposal_result": {
+                    "channel_id": 1,
+                    "sequence_id": 20,
+                    "accepted": True,
+                    "status_code": 0,
+                    "message": "ACCEPTED",
+                }
+            }
+        )
+        assert client.has_unseen_proposal_result is True
+        assert client.last_proposal_result is not None
+        assert client.last_proposal_result["accepted"] is True
+        assert len(proposal_events) == 1 and proposal_events[0]["channel_id"] == 1
+
+    asyncio.run(_run())
+

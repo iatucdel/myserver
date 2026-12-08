@@ -10,6 +10,8 @@ logger = logging.getLogger(__name__)
 MCP_PROTOCOL_VERSION = "2024-11-05"
 DEFAULT_DISCOVERY_TIMEOUT_S = 10.0
 DEFAULT_CALL_TIMEOUT_S = 15.0
+LONG_CALL_TIMEOUT_S = 25.0
+_LONG_TIMEOUT_TOOLS = frozenset({"stm32_config_channel", "stm32_set_pin"})
 MAX_TOOLS_LIST_PAGES = 20
 
 _INVALID_TOOL_CHARS = re.compile(r"[^a-zA-Z0-9_-]+")
@@ -146,10 +148,12 @@ class DeviceMCPClient:
         session_id: str,
         send_json: Callable[[dict[str, Any]], Awaitable[None]],
         on_stm32_recovery: Callable[[str], Awaitable[None]] | None = None,
+        on_stm32_proposal_result: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
     ) -> None:
         self.session_id = session_id
         self._send_json = send_json
         self._on_stm32_recovery = on_stm32_recovery
+        self._on_stm32_proposal_result = on_stm32_proposal_result
 
         self._next_id: int = 1
         self._pending_calls: dict[int, asyncio.Future[Any]] = {}
@@ -161,6 +165,8 @@ class DeviceMCPClient:
         self.server_info: dict[str, Any] = {}
         self.stm32_degraded: bool = False
         self.last_recovery_message: str | None = None
+        self.last_proposal_result: dict[str, Any] | None = None
+        self.has_unseen_proposal_result: bool = False
 
     @property
     def tools(self) -> list[MCPTool]:
@@ -177,6 +183,11 @@ class DeviceMCPClient:
         if name in self._sanitized_to_original:
             return self._sanitized_to_original[name]
         return name
+
+    def get_tool(self, name: str) -> MCPTool | None:
+        """Look up a registered MCPTool by original or sanitized name."""
+        original = self.resolve_original_name(name)
+        return self._tools.get(original)
 
     def get_tools_for_llm(self) -> list[dict[str, Any]]:
         """Return all discovered device tools formatted for OpenAI-compatible function calling."""
@@ -314,17 +325,22 @@ class DeviceMCPClient:
         self,
         name: str,
         arguments: dict[str, Any] | None = None,
-        timeout: float = DEFAULT_CALL_TIMEOUT_S,
+        timeout: float | None = None,
     ) -> str:
         """Invoke a device MCP tool by original or sanitized name and return text output."""
         original_name = self.resolve_original_name(name)
+        effective_timeout = (
+            timeout
+            if timeout is not None
+            else (LONG_CALL_TIMEOUT_S if original_name in _LONG_TIMEOUT_TOOLS else DEFAULT_CALL_TIMEOUT_S)
+        )
         result = await self._send_request(
             method="tools/call",
             params={
                 "name": original_name,
                 "arguments": arguments if arguments is not None else {},
             },
-            timeout=timeout,
+            timeout=effective_timeout,
         )
         text = _extract_content_text(result)
         if isinstance(result, dict) and result.get("isError") is True:
@@ -340,6 +356,19 @@ class DeviceMCPClient:
             logger.warning("Session %s | Proactive STM32 recovery alert: %s", self.session_id, msg)
             if self._on_stm32_recovery is not None:
                 await self._on_stm32_recovery(msg)
+            return
+
+        if isinstance(payload.get("stm32_proposal_result"), dict):
+            result_dict = dict(payload["stm32_proposal_result"])
+            self.last_proposal_result = result_dict
+            self.has_unseen_proposal_result = True
+            logger.info(
+                "Session %s | Proactive STM32 0x93 proposal result: %s",
+                self.session_id,
+                result_dict,
+            )
+            if self._on_stm32_proposal_result is not None:
+                await self._on_stm32_proposal_result(result_dict)
             return
 
         req_id = payload.get("id")

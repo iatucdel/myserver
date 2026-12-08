@@ -313,10 +313,26 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
             device_id=device_id or "unknown",
         )
 
+    async def _on_stm32_proposal_result(result: dict[str, object]) -> None:
+        ch_id = result.get("channel_id")
+        accepted = bool(result.get("accepted"))
+        msg = str(result.get("message") or ("ACCEPTED" if accepted else "REJECTED"))
+        level = "info" if accepted else "warning"
+        status_text = "được chấp nhận" if accepted else "bị từ chối/hết hạn"
+        session_registry.emit(
+            "stm32",
+            f"STM32 0x93 đề xuất cấu hình CH{ch_id} {status_text} ({msg})",
+            level=level,
+            session_id=session_id,
+            device_id=device_id or "unknown",
+            data=dict(result),
+        )
+
     mcp_client = DeviceMCPClient(
         session_id=session_id,
         send_json=websocket.send_json,
         on_stm32_recovery=_on_stm32_recovery,
+        on_stm32_proposal_result=_on_stm32_proposal_result,
     )
     client_ip = websocket.client.host if websocket.client else "unknown"
     active_session = ActiveSession(
@@ -390,7 +406,7 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
             except (asyncio.TimeoutError, Exception):
                 pass
 
-        if mcp_client.tools or mcp_client.stm32_degraded:
+        if mcp_client.tools or mcp_client.stm32_degraded or mcp_client.has_unseen_proposal_result:
             return await chat_with_memory(
                 memory_key,
                 text,

@@ -158,11 +158,11 @@ Mọi thông điệp MCP đi qua WebSocket đều được bọc trong envelope:
 
 ## Phần 2: Các MCP Tool của STM32 Datalogger
 
-ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407 và cung cấp **3 MCP tools** cho AI server:
+ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407 và cung cấp **6 MCP tools** cho AI server:
 
 ### 2.1. `stm32_read_sensors` — Đọc dữ liệu cảm biến & lỗi mới nhất
 - **Tham số:** Không có (`{}`).
-- **Hành vi:** Đọc cache telemetry + fault mới nhất được ESP32 poll mỗi `1000 ms` từ STM32 (kèm mô tả lỗi tiếng Việt để LLM không bịa nguyên nhân).
+- **Hành vi:** Đọc cache telemetry động (`0x1A` / `0x9A`) + fault mới nhất được ESP32 poll mỗi `1000 ms` từ STM32 (kèm mô tả lỗi tiếng Việt để LLM không bịa nguyên nhân), và `last_proposal` (nếu từng gửi `0x13 CONFIG_PROPOSAL`).
 - **Ví dụ `result.content[0].text`:**
   ```json
   {
@@ -173,6 +173,11 @@ ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407
     "timestamp_sec": 1540,
     "logging_state": 1,
     "active_fault_count": 1,
+    "active_channel_count": 2,
+    "channels": [
+      { "channel_id": 1, "status": 1, "value": 29.4 },
+      { "channel_id": 4, "status": 1, "value": 12.05 }
+    ],
     "faults": [
       {
         "code": 4097,
@@ -220,11 +225,19 @@ ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407
 | `action` | Mã lệnh STM32 | Ý nghĩa tham số | Ví dụ `arguments` |
 |---|---|---|---|
 | `"ping"` | `0x01` (`PING`) | Kiểm tra kết nối UART với STM32 | `{ "action": "ping" }` |
+| `"read_channel"` | `0x02` (`READ_CHANNEL`) | `param_int`: ID kênh (`1..18`) | `{ "action": "read_channel", "param_int": 1 }` |
 | `"set_logging"` | `0x05` (`SET_LOGGING_MODE`) | `param_int`: `1` (bật) / `0` (tắt); `param_float`: chu kỳ ms (vd `"1000"`) | `{ "action": "set_logging", "param_int": 1, "param_float": "1000" }` |
 | `"clear_faults"` | `0x04` (`CLEAR_FAULTS`) | Xóa toàn bộ lỗi đang active trên STM32 | `{ "action": "clear_faults" }` |
 | `"set_backlight"` | `0x07` (`SET_BACKLIGHT`) | `param_int`: `1` (bật đèn LCD STM32) / `0` (tắt) | `{ "action": "set_backlight", "param_int": 1 }` |
 | `"inject_fault"` | `0x06` (`INJECT_FAULT_TEST`) | `param_int`: mã lỗi thập phân (vd `4097` = `0x1001`); `param_str`: `"set"` hoặc `"clear"` | `{ "action": "inject_fault", "param_int": 4097, "param_str": "set" }` |
 | `"reset_mcu"` | `0x08` (`RESET_MCU`) | Khởi động lại chip STM32 | `{ "action": "reset_mcu" }` |
+| `"disable_channel"` | `0x11` (`DISABLE_CHANNEL`) | `param_int`: ID kênh (`1..18`) cần tắt | `{ "action": "disable_channel", "param_int": 5 }` |
+| `"get_channel_config"` | `0x12` (`GET_CHANNEL_CONFIG`) | `param_int`: ID kênh (`1..18`) cần xem cấu hình | `{ "action": "get_channel_config", "param_int": 1 }` |
+| `"factory_reset"` | `0x15` (`FACTORY_RESET`) | Reset toàn bộ bảng cấu hình STM32 về mặc định | `{ "action": "factory_reset" }` |
+| `"get_config_version"` | `0x16` (`GET_CONFIG_VERSION`) | Đọc version, CRC32 và số kênh active | `{ "action": "get_config_version" }` |
+| `"flush_config_nvs"` | `0x17` (`FLUSH_CONFIG_NVS`) | Ép lưu bảng cấu hình RAM xuống Flash STM32 ngay | `{ "action": "flush_config_nvs" }` |
+| `"set_output"` | `0x18` (`SET_OUTPUT`) | `param_int`: ID kênh output (`12..14`); `param_str`: `"on"`/`"1"` hoặc `"off"`/`"0"` (hoặc `param_float`) | `{ "action": "set_output", "param_int": 12, "param_str": "on" }` |
+| `"get_output_state"` | `0x19` (`GET_OUTPUT_STATE`) | `param_int`: ID kênh output (`12..14`) | `{ "action": "get_output_state", "param_int": 12 }` |
 
 - **Response trả về:**
   ```json
@@ -237,7 +250,29 @@ ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407
   ```
   - **Mã `status` (`CommandResultStatus`):** `0=Queued`, `1=Sent`, `2=AckOk`, `3=AckApplied` (thành công), `4=NackBusy`, `5=NackInvalid`, `6=ErrTimeout`, `7=ErrInternal`, `8=UnknownAfterTimeout`.
 
-### 2.4. Bảng mã lỗi chuẩn hóa (`fault_manager.h`) dùng cho Grounding / `inject_fault`
+### 2.4. `stm32_config_channel` — Cấu hình / bật lại kênh động (`0x10` / `0x13`)
+- **Mục đích:** Đóng gói cấu trúc `ChannelConfig_t` (32B) + tính CRC16-Modbus ngay trên ESP32 và gửi xuống STM32 qua `0x13 CONFIG_PROPOSAL` (mặc định, chờ bấm `ENTER`/`BACK` trên màn hình STM32 tối đa 60s) hoặc `0x10 CONFIG_CHANNEL` (áp dụng ngay).
+- **Tham số (`arguments`):**
+  - `channel_id` (`int`, `1..17`, **bắt buộc**; `CH18` bị cấm vì là đường UART tới ESP32).
+  - `apply_mode` (`string`, mặc định `"proposal"`): `"proposal"` (`0x13`) hoặc `"direct"` (`0x10`).
+  - `flush_nvs` (`bool`, mặc định `true`): chỉ áp dụng cho `direct`, tự gọi thêm `0x17 FLUSH_CONFIG_NVS` sau khi `0x10` thành công.
+  - `is_enabled` (`bool`, mặc định `true`), `interface_mode` (`string`, mặc định `"adc"`), `sample_interval_ms` (`int`, `50..60000`, mặc định `1000`).
+  - `metric_type` (`string`, mặc định `"voltage"`), `unit_type` (`string`, mặc định `"V"`), `calib_type` (`string`, mặc định `"auto"`).
+  - Nhánh ADC: `scale_a` (`string`, mặc định `"1.0"`), `offset_b` (`string`, mặc định `"0.0"`).
+  - Nhánh Modbus (`interface_mode="rs485"`): `modbus_slave_id`, `modbus_fc` (`3`/`4`), `modbus_reg_addr`, `modbus_reg_count` (`1`/`2`), `modbus_data_type`, `modbus_byte_swap`, `modbus_scale`.
+  - Ngưỡng cảnh báo: `alarm_low`, `alarm_high`, `alarm_hysteresis` (`string`, mặc định `"0.0"`).
+- **Lưu ý phản hồi `apply_mode="proposal"`:**
+  - Nếu trả về `success=true, applied=false, pending_confirmation=true`: đề xuất đã lên màn hình LCD STM32, AI phải báo người dùng **bấm xác nhận trên trạm STM32** (không khẳng định đã áp dụng xong). Sau đó kết quả thực tế có thể xem qua `stm32_read_sensors` (`last_proposal`) hoặc `stm32_get_channel_config`.
+
+### 2.5. `stm32_get_channel_config` — Đọc cấu hình chi tiết 1 kênh (`0x12` / `0x92`)
+- **Tham số:** `channel_id` (`int`, `1..18`, **bắt buộc**).
+- **Trả về:** JSON đầy đủ gồm `interface_mode`, `is_enabled`, `sample_interval_ms`, `metric_type`, `unit_type`, `calib_type`, block `adc` hoặc `modbus`, và `alarm_low`/`alarm_high`/`alarm_hysteresis`.
+
+### 2.6. `stm32_set_pin` — Đổi mã PIN menu STM32 từ xa (`0x20` / `0xA0`)
+- **Tham số:** `current_pin` (`string`, **bắt buộc**), `new_pin` (`string`, 4–6 chữ số, **bắt buộc**).
+- **Hành vi:** Gửi `COMM_CMD_SET_PIN` với `source=1` (Voice/Edge AI) và chờ `COMM_CMD_RESP_SET_PIN (0xA0)`. Cần hỏi xác nhận người dùng trước khi gọi.
+
+### 2.7. Bảng mã lỗi chuẩn hóa (`fault_manager.h`) dùng cho Grounding / `inject_fault`
 | Mã Hex | Thập phân (`param_int`) | `code_str` | Mức độ | Ý nghĩa |
 |---|---|---|---|---|
 | `0x1001` | `4097` | `ERR_LOOP_OPEN` | CRITICAL | Hở mạch vòng dòng 4-20mA (`< 3.6mA`) |
@@ -256,7 +291,7 @@ ESP32 đóng vai trò cầu nối UART1 (`ComProtocol`, CRC16) xuống STM32F407
 ---
 
 ## 3. Thông Điệp Chủ Động Từ ESP32 Lên Server (Ngoài `tools/call`)
-Khi STM32 mất heartbeat kéo dài rơi vào `STM32_RECOVERY` trong lúc phiên WebSocket đang mở, ESP32 tự đẩy 1 bản tin MCP:
+1. Khi STM32 mất heartbeat kéo dài rơi vào `STM32_RECOVERY` trong lúc phiên WebSocket đang mở, ESP32 tự đẩy 1 bản tin MCP:
 ```json
 {
   "session_id": "<session_id>",
@@ -264,4 +299,20 @@ Khi STM32 mất heartbeat kéo dài rơi vào `STM32_RECOVERY` trong lúc phiên
   "payload": { "stm32_recovery": "Bo thu thap du lieu STM32 khong phan hoi" }
 }
 ```
-*(Lưu ý: payload này không có `"jsonrpc": "2.0"`, server nên log/cảnh báo riêng nếu nhận được thay vì parse như JSON-RPC response.)*
+2. Khi người dùng bấm `ENTER`/`BACK` hoặc hết timeout 60s cho `0x13 CONFIG_PROPOSAL`, STM32 gửi `0x93` và ESP32 đẩy thông báo bất đồng bộ:
+```json
+{
+  "session_id": "<session_id>",
+  "type": "mcp",
+  "payload": {
+    "stm32_proposal_result": {
+      "channel_id": 1,
+      "sequence_id": 20,
+      "accepted": true,
+      "status_code": 0,
+      "message": "ACCEPTED"
+    }
+  }
+}
+```
+*(Lưu ý: các payload này không có `"jsonrpc": "2.0"`, server nên xử lý/log riêng thay vì parse như JSON-RPC response.)*

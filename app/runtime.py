@@ -57,6 +57,7 @@ class ActiveSession:
             "mcp_ready": self.mcp_client.is_ready,
             "stm32_degraded": self.mcp_client.stm32_degraded,
             "last_recovery_message": self.mcp_client.last_recovery_message,
+            "last_proposal_result": self.mcp_client.last_proposal_result,
             "server_info": self.mcp_client.server_info,
             "pending_mcp_calls": self.mcp_client.pending_count,
             "is_listening": self.is_listening,

@@ -3,6 +3,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import re
 import threading
 import time
 from typing import Any
@@ -20,22 +21,50 @@ SYSTEM_PROMPT = (
     "Bạn là trợ lý AI của hệ thống Datalogger công nghiệp STM32 + ESP32-S3. "
     "Khi có các công cụ (MCP tools) của thiết bị ESP32/STM32, hãy chủ động gọi tool "
     "để đọc dữ liệu cảm biến thời gian thực, kiểm tra lỗi phần cứng hoặc điều khiển thiết bị "
-    "thay vì đoán hay tự bịa số liệu. "
-    "Phân biệt rõ thiết bị mục tiêu khi chọn MCP tool: "
-    "(1) Với màn hình / đèn nền STM32 (datalogger): gọi `stm32_control_datalogger` với `action='set_backlight'` (`param_int=0` để tắt, `param_int=1` để bật). "
-    "(2) Với reset STM32: gọi `stm32_control_datalogger` với `action='reset_mcu'`; xóa lỗi STM32: `action='clear_faults'`; bật/tắt ghi log STM32: `action='set_logging'` (`param_int=1`/`0`). "
-    "(3) Với màn hình AMOLED của ESP32: gọi `self_board_sleep` (`wake=false` để tắt/ngủ, `wake=true` để bật), `self_board_set_brightness` hoặc `self_screen_set_brightness`. "
-    "NGUYÊN TẮC TRUNG THỰC BẮT BUỘC: Không bao giờ khẳng định đã thực hiện xong một hành động (tắt màn hình, reset, đổi âm lượng/độ sáng, xóa lỗi...) "
-    "nếu bạn chưa thực sự gọi MCP tool tương ứng trong lượt này và nhận về kết quả thành công (`success=true`, `status=0` hoặc `true`). "
-    "Nếu không có tool khả dụng hoặc tool trả về lỗi/timeout, hãy thông báo rõ lỗi thật cho người dùng chứ không tự bịa là đã làm xong. "
-    "Khi có 'Tài liệu tham khảo liên quan', hãy bám sát thông số, sơ đồ chân, "
-    "quy trình và mã lỗi trong tài liệu đó để giải thích kỹ thuật và hướng dẫn khắc phục. "
-    "Trước khi thực hiện thao tác gây gián đoạn hoặc thay đổi cấu hình mạng như "
-    "`self_system_reconfigure_wifi` hoặc `stm32_control_datalogger` với `action='reset_mcu'`, "
-    "hãy hỏi xác nhận rõ ràng từ người dùng trừ khi họ đã xác nhận trực tiếp. "
-    "Vì câu trả lời sẽ được đọc thành giọng nói (TTS), hãy trả lời ngắn gọn, súc tích "
-    "trong 1 đến 3 câu văn nói tiếng Việt tự nhiên, tránh liệt kê gạch đầu dòng hoặc "
-    "định dạng Markdown dài trừ khi người dùng yêu cầu hướng dẫn chi tiết."
+    "thay vì đoán hay tự bịa số liệu.\n"
+    "Phân biệt rõ thiết bị và chức năng từng MCP tool:\n"
+    "(1) Đọc cảm biến & lỗi STM32: `stm32_read_sensors` (telemetry cache + lỗi + last_proposal), "
+    "`stm32_get_faults` (truy vấn trực tiếp mã lỗi từ STM32).\n"
+    "(2) Cấu hình/đọc kênh đo STM32: dùng `stm32_config_channel` (mặc định `apply_mode='proposal'` [0x13] "
+    "hoặc `'direct'` [0x10] khi người dùng yêu cầu áp dụng ngay; cấm CH18) và `stm32_get_channel_config` (0x12). "
+    "Với `stm32_config_channel`, các trường số thực dạng chuỗi như `scale_a`, `offset_b`, `alarm_low`, `alarm_high`, "
+    "`alarm_hysteresis`, `modbus_scale` truyền chuỗi (ví dụ `'100.0'`, `'0.0'`).\n"
+    "(3) Điều khiển datalogger STM32 qua `stm32_control_datalogger`: hỗ trợ các `action` gồm "
+    "`ping` (0x01), `read_channel` (0x02), `clear_faults` (0x04), `set_logging` (0x05 - CHỈ bật/tắt ghi log toàn cục, "
+    "KHÔNG phải cấu hình kênh đo), `inject_fault` (0x06), `set_backlight` (0x07, `param_int=0/1`), "
+    "`reset_mcu` (0x08), `disable_channel` (0x11, cấm CH18), `get_channel_config` (0x12), `factory_reset` (0x15), "
+    "`get_config_version` (0x16), `flush_config_nvs` (0x17), `set_output` (0x18, `param_int=12..14`), "
+    "`get_output_state` (0x19, `param_int=12..14`).\n"
+    "(4) Đổi mã PIN menu STM32: `stm32_set_pin` (`current_pin`, `new_pin` 4–6 chữ số).\n"
+    "(5) Điều khiển board/màn hình AMOLED ESP32: `self_board_sleep` (`wake=false`/`true`), "
+    "`self_board_set_brightness`, `self_screen_set_brightness`, `self_board_set_volume`, `self_board_set_mute`, "
+    "`self_screen_set_theme`, `self_system_reconfigure_wifi`.\n"
+    "NGUYÊN TẮC TRUNG THỰC BẮT BUỘC:\n"
+    "- Không bao giờ khẳng định đã thực hiện xong một hành động nếu bạn chưa thực sự gọi MCP tool tương ứng "
+    "trong lượt này và nhận kết quả thành công.\n"
+    "- Với `stm32_control_datalogger`, chỉ `status=2` (AckOk) hoặc `status=3` (AckApplied), hoặc `success=true` "
+    "khi không chờ xác nhận, mới là thành công; các mã `status` 4..8 (`NackBusy`, `NackInvalid`, `ErrTimeout`, "
+    "`ErrInternal`, `UnknownAfterTimeout`) hoặc kết quả có `error`/`isError` là THẤT BẠI và phải báo thật cho người dùng.\n"
+    "- Với `stm32_config_channel` ở chế độ `proposal`: nếu tool trả về `pending_confirmation=true` hoặc `applied=false`, "
+    "KHÔNG được nói đã áp dụng xong; phải thông báo rõ đề xuất đã gửi lên màn hình LCD STM32 và nhắc người dùng bấm "
+    "ENTER/BACK trên trạm STM32 để xác nhận.\n"
+    "- TUYỆT ĐỐI KHÔNG tự sinh chuỗi hex frame UART (`AA 55 ... 0D`) hay tự tính CRC16 trong câu trả lời; ESP32 tự đóng gói.\n"
+    "- Nếu tool cần dùng (như `stm32_config_channel`) không có trong danh sách MCP tools của phiên hiện tại, phải báo thật "
+    "là firmware ESP32 đang kết nối chưa hỗ trợ công cụ đó; tuyệt đối không gọi nhầm `set_logging` hay in chuỗi hex giả lập.\n"
+    "- Hỏi xác nhận rõ ràng từ người dùng trước khi thực hiện các thao tác nhạy cảm hoặc gây gián đoạn như "
+    "`self_system_reconfigure_wifi`, `stm32_control_datalogger` (`action='reset_mcu'` hoặc `'factory_reset'`), và `stm32_set_pin` "
+    "(trừ khi người dùng đã xác nhận trực tiếp).\n"
+    "- Khi có 'Tài liệu tham khảo liên quan', hãy bám sát thông số kênh phần cứng, hiệu chuẩn, cảnh báo và mã lỗi.\n"
+    "- Vì câu trả lời sẽ được đọc thành giọng nói (TTS), hãy trả lời ngắn gọn, súc tích trong 1 đến 3 câu văn nói "
+    "tiếng Việt tự nhiên, tránh liệt kê gạch đầu dòng hoặc định dạng Markdown dài trừ khi người dùng yêu cầu hướng dẫn chi tiết."
+)
+
+CRITICAL_TOOL_RULES = (
+    "NHẮC LẠI QUY TẮC BẮT BUỘC KHI GỌI TOOL:\n"
+    "1. Chỉ gọi MCP tools đã được khai báo trong phiên; không tự viết frame hex `AA 55 ... 0D` hay CRC16 ra văn bản.\n"
+    "2. Phân biệt rõ `stm32_control_datalogger(action='set_logging')` (ghi log toàn cục 0x05) với `stm32_config_channel` (cấu hình kênh 0x10/0x13).\n"
+    "3. Khi `stm32_config_channel` trả về `pending_confirmation=true` hoặc `applied=false`, bắt buộc báo người dùng bấm xác nhận trên trạm STM32.\n"
+    "4. Chỉ báo thành công khi tool trả về `status` 2/3 hoặc `success=true` (và `applied!=false`); mọi lỗi/timeout/NACK (status 4..8) hoặc thiếu tool phải báo trung thực."
 )
 
 MAX_TOOL_ROUNDS = 5
@@ -91,8 +120,10 @@ def _build_system_prompt() -> str:
         if docs:
             return (
                 f"{SYSTEM_PROMPT}\n\n"
-                "Dưới đây là toàn bộ tài liệu kỹ thuật tham khảo của thiết bị:\n\n"
-                f"{docs}"
+                "Dưới đây là tài liệu kỹ thuật tham khảo (CHỈ dùng để tra cứu thông số phần cứng, "
+                "hệ số hiệu chuẩn, giới hạn cảnh báo và mã lỗi; KHÔNG thay thế MCP tools hoặc sinh frame hex thủ công):\n\n"
+                f"{docs}\n\n"
+                f"{CRITICAL_TOOL_RULES}"
             )
     return SYSTEM_PROMPT
 
@@ -184,6 +215,67 @@ class ConversationMemory:
 memory = ConversationMemory()
 
 
+_PIN_RE = re.compile(r"^\d{4,6}$")
+
+
+def _validate_and_coerce_tool_args(
+    mcp_client: DeviceMCPClient,
+    name: str,
+    arguments: dict[str, Any],
+) -> tuple[dict[str, Any], str | None]:
+    """Validate critical STM32 physical/safety bounds and coerce schema-declared string fields."""
+    coerced = dict(arguments)
+    original_name = mcp_client.resolve_original_name(name)
+
+    tool = mcp_client.get_tool(name)
+    if tool is not None and isinstance(tool.input_schema, dict):
+        props = tool.input_schema.get("properties")
+        if isinstance(props, dict):
+            for field_name, prop_schema in props.items():
+                if field_name not in coerced or not isinstance(prop_schema, dict):
+                    continue
+                expected_type = prop_schema.get("type")
+                expects_string = expected_type == "string" or (
+                    isinstance(expected_type, list) and "string" in expected_type
+                )
+                val = coerced[field_name]
+                if expects_string and isinstance(val, (int, float)) and not isinstance(val, bool):
+                    coerced[field_name] = str(val)
+
+    if original_name == "stm32_config_channel":
+        ch = coerced.get("channel_id")
+        if isinstance(ch, bool) or not isinstance(ch, int) or ch < 1 or ch > 17:
+            if ch == 18:
+                return coerced, "CH18 là đường truyền UART dành riêng cho ESP32, bị cấm cấu hình."
+            return coerced, f"channel_id không hợp lệ ({ch!r}); phải là số nguyên từ 1 đến 17."
+
+        if "sample_interval_ms" in coerced:
+            interval = coerced["sample_interval_ms"]
+            if isinstance(interval, bool) or not isinstance(interval, int) or interval < 50 or interval > 60000:
+                return coerced, f"sample_interval_ms không hợp lệ ({interval!r}); phải nằm trong 50..60000 ms."
+
+        if "apply_mode" in coerced:
+            mode = coerced["apply_mode"]
+            if mode not in ("proposal", "direct"):
+                return coerced, f"apply_mode không hợp lệ ({mode!r}); chỉ chấp nhận 'proposal' hoặc 'direct'."
+
+    elif original_name == "stm32_set_pin":
+        new_pin = coerced.get("new_pin")
+        if not isinstance(new_pin, str) or not _PIN_RE.fullmatch(new_pin):
+            return coerced, f"new_pin không hợp lệ ({new_pin!r}); phải gồm đúng 4 đến 6 chữ số."
+
+    elif original_name == "stm32_control_datalogger":
+        action = str(coerced.get("action", "")).strip().lower()
+        param_int = coerced.get("param_int")
+        if action == "disable_channel" and param_int == 18:
+            return coerced, "CH18 là đường truyền UART dành riêng cho ESP32, bị cấm tắt."
+        if action in ("set_output", "get_output_state") and "param_int" in coerced:
+            if isinstance(param_int, bool) or not isinstance(param_int, int) or param_int < 12 or param_int > 14:
+                return coerced, f"Kênh output cho action '{action}' không hợp lệ ({param_int!r}); chỉ hỗ trợ CH12..CH14."
+
+    return coerced, None
+
+
 async def _execute_mcp_tool(
     mcp_client: DeviceMCPClient | None,
     name: str,
@@ -193,16 +285,29 @@ async def _execute_mcp_tool(
     if mcp_client is None:
         return {"error": "Device MCP client is not available"}
 
+    coerced_args, validation_error = _validate_and_coerce_tool_args(
+        mcp_client, name, arguments
+    )
+    if validation_error is not None:
+        logger.warning(
+            "Session %s | Blocked invalid MCP tool call '%s' (args=%s): %s",
+            mcp_client.session_id,
+            name,
+            arguments,
+            validation_error,
+        )
+        return {"error": validation_error}
+
     start = time.perf_counter()
     try:
-        output_text = await mcp_client.call_tool(name, arguments)
+        output_text = await mcp_client.call_tool(name, coerced_args)
         elapsed_ms = (time.perf_counter() - start) * 1000
         logger.info(
             "Session %s | MCP tool '%s' completed in %.0fms (args=%s, result=%r)",
             mcp_client.session_id,
             name,
             elapsed_ms,
-            arguments,
+            coerced_args,
             output_text[:240],
         )
         return {"result": output_text}
@@ -684,6 +789,18 @@ async def ask_llm(
             f"\n\n[Lưu ý trạng thái phần cứng: STM32 đang ở chế độ degraded/recovery{recovery_detail}. "
             "Hãy ưu tiên kiểm tra lỗi hoặc thông báo rõ cho người dùng nếu thao tác STM32 thất bại.]"
         )
+
+    if (
+        mcp_client is not None
+        and mcp_client.has_unseen_proposal_result
+        and mcp_client.last_proposal_result
+    ):
+        prop_json = json.dumps(mcp_client.last_proposal_result, ensure_ascii=False)
+        llm_message += (
+            f"\n\n[Cập nhật bất đồng bộ từ STM32 (0x93): {prop_json}. "
+            "Hãy lưu ý kết quả xác nhận này khi trả lời người dùng.]"
+        )
+        mcp_client.has_unseen_proposal_result = False
 
     if provider == "groq" and groq_key:
         return await call_groq(llm_message, groq_key, history=history, mcp_client=mcp_client)

@@ -991,6 +991,247 @@ def test_stt_prompt_and_network_retry() -> None:
     asyncio.run(_run())
 
 
+def test_execute_mcp_tool_guardrails_and_string_coercion() -> None:
+    import app.llm as llm_mod
+
+    called_tools: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake_send(envelope: dict[str, Any]) -> None:
+        payload = envelope["payload"]
+        if payload["method"] == "tools/call":
+            params = payload["params"]
+            called_tools.append((params["name"], params.get("arguments", {})))
+            asyncio.create_task(
+                client.handle_incoming(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload["id"],
+                        "result": {
+                            "content": [{"type": "text", "text": json.dumps({"success": True})}],
+                            "isError": False,
+                        },
+                    }
+                )
+            )
+
+    client = DeviceMCPClient(session_id="guardrail-sess", send_json=fake_send)
+    client._register_tool(
+        {
+            "name": "stm32_config_channel",
+            "description": "Configure channel",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "channel_id": {"type": "integer"},
+                    "sample_interval_ms": {"type": "integer"},
+                    "apply_mode": {"type": "string"},
+                    "scale_a": {"type": "string"},
+                    "alarm_high": {"type": "string"},
+                },
+                "required": ["channel_id"],
+            },
+        }
+    )
+    client._register_tool(
+        {
+            "name": "stm32_set_pin",
+            "description": "Change PIN",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "current_pin": {"type": "string"},
+                    "new_pin": {"type": "string"},
+                },
+            },
+        }
+    )
+    client._register_tool(
+        {
+            "name": "stm32_control_datalogger",
+            "description": "Control datalogger",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "action": {"type": "string"},
+                    "param_int": {"type": "integer"},
+                    "param_float": {"type": "string"},
+                },
+            },
+        }
+    )
+
+    async def _run() -> None:
+        # CH18 blocked
+        res = await llm_mod._execute_mcp_tool(client, "stm32_config_channel", {"channel_id": 18})
+        assert "error" in res and "CH18" in res["error"]
+
+        # sample_interval_ms < 50 blocked
+        res = await llm_mod._execute_mcp_tool(
+            client, "stm32_config_channel", {"channel_id": 1, "sample_interval_ms": 10}
+        )
+        assert "error" in res
+
+        # invalid new_pin blocked
+        res = await llm_mod._execute_mcp_tool(
+            client, "stm32_set_pin", {"current_pin": "0000", "new_pin": "12a"}
+        )
+        assert "error" in res
+
+        # disable_channel 18 blocked
+        res = await llm_mod._execute_mcp_tool(
+            client, "stm32_control_datalogger", {"action": "disable_channel", "param_int": 18}
+        )
+        assert "error" in res and "CH18" in res["error"]
+
+        # set_output CH11 blocked
+        res = await llm_mod._execute_mcp_tool(
+            client, "stm32_control_datalogger", {"action": "set_output", "param_int": 11}
+        )
+        assert "error" in res
+
+        assert len(called_tools) == 0
+
+        # Valid call coerces numeric scale_a & alarm_high to strings per schema
+        ok_res = await llm_mod._execute_mcp_tool(
+            client,
+            "stm32_config_channel",
+            {"channel_id": 1, "scale_a": 100.0, "alarm_high": 50, "apply_mode": "proposal"},
+        )
+        assert "result" in ok_res
+        assert called_tools[-1] == (
+            "stm32_config_channel",
+            {"channel_id": 1, "scale_a": "100.0", "alarm_high": "50", "apply_mode": "proposal"},
+        )
+
+    asyncio.run(_run())
+
+
+def test_ask_llm_proposal_result_injection_and_prompt_sanitization() -> None:
+    import app.llm as llm_mod
+
+    llm_mod.invalidate_static_docs_cache()
+    prompt_text = llm_mod._build_system_prompt()
+    assert "0xC0C1" not in prompt_text
+    assert "stm32_config_channel" in prompt_text
+    assert "NHẮC LẠI QUY TẮC BẮT BUỘC" in prompt_text
+
+    async def _run() -> None:
+        mcp_client, _ = _make_ready_mcp_client()
+        mcp_client.last_proposal_result = {
+            "channel_id": 1,
+            "sequence_id": 20,
+            "accepted": True,
+            "status_code": 0,
+            "message": "ACCEPTED",
+        }
+        mcp_client.has_unseen_proposal_result = True
+
+        captured: list[str] = []
+
+        async def fake_call_gemini(
+            message: str,
+            api_key: str,
+            history: list[dict[str, str]] | None = None,
+            model: str | None = None,
+            mcp_client: DeviceMCPClient | None = None,
+        ) -> str:
+            captured.append(message)
+            return "Đã nhận xác nhận từ STM32."
+
+        with (
+            patch.dict("os.environ", {"LLM_PROVIDER": "gemini", "GEMINI_API_KEY": "fake"}),
+            patch("app.llm.RAG_ENABLED", False),
+            patch("app.llm.call_gemini", side_effect=fake_call_gemini),
+        ):
+            out = await ask_llm("Kiểm tra giúp tôi", use_rag=False, mcp_client=mcp_client)
+
+        assert out == "Đã nhận xác nhận từ STM32."
+        assert len(captured) == 1
+        assert "0x93" in captured[0] and "ACCEPTED" in captured[0]
+        assert mcp_client.has_unseen_proposal_result is False
+
+    asyncio.run(_run())
+
+
+def test_esp32_mcp_simulator_channel_config_and_pin() -> None:
+    from ESP32.mcp_simulator import ESP32MCPSimulator
+
+    sim = ESP32MCPSimulator(log=lambda _: None)
+
+    prop_resp = sim.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": {
+                "name": "stm32_config_channel",
+                "arguments": {"channel_id": 6, "sample_interval_ms": 2000, "scale_a": "100.0"},
+            },
+        }
+    )
+    assert prop_resp is not None
+    prop_data = json.loads(prop_resp["result"]["content"][0]["text"])
+    assert prop_data["success"] is True
+    assert prop_data["applied"] is False
+    assert prop_data["pending_confirmation"] is True
+
+    direct_resp = sim.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": {
+                "name": "stm32_config_channel",
+                "arguments": {"channel_id": 6, "apply_mode": "direct", "sample_interval_ms": 2000},
+            },
+        }
+    )
+    assert direct_resp is not None
+    direct_data = json.loads(direct_resp["result"]["content"][0]["text"])
+    assert direct_data["applied"] is True and direct_data["pending_confirmation"] is False
+
+    get_resp = sim.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 12,
+            "method": "tools/call",
+            "params": {"name": "stm32_get_channel_config", "arguments": {"channel_id": 6}},
+        }
+    )
+    assert get_resp is not None
+    get_data = json.loads(get_resp["result"]["content"][0]["text"])
+    assert get_data["sample_interval_ms"] == 2000
+
+    out_resp = sim.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 13,
+            "method": "tools/call",
+            "params": {
+                "name": "stm32_control_datalogger",
+                "arguments": {"action": "set_output", "param_int": 12, "param_str": "on"},
+            },
+        }
+    )
+    assert out_resp is not None
+    out_data = json.loads(out_resp["result"]["content"][0]["text"])
+    assert out_data["state"] is True
+
+    pin_resp = sim.handle_request(
+        {
+            "jsonrpc": "2.0",
+            "id": 14,
+            "method": "tools/call",
+            "params": {
+                "name": "stm32_set_pin",
+                "arguments": {"current_pin": "0000", "new_pin": "1234"},
+            },
+        }
+    )
+    assert pin_resp is not None and sim.state["pin"] == "1234"
+
+
+
 
 
 
