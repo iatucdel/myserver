@@ -152,6 +152,27 @@ class ConversationMemory:
                 self._save()
             return existed
 
+    def list_sessions(self) -> list[dict[str, Any]]:
+        """Return summary metadata for all persisted conversation sessions."""
+        with self._lock:
+            items: list[dict[str, Any]] = []
+            for sess_id, msgs in self._sessions.items():
+                if not isinstance(msgs, list) or not msgs:
+                    continue
+                last_msg = msgs[-1]
+                last_ts = str(last_msg.get("timestamp", ""))
+                preview = str(last_msg.get("content", ""))[:120]
+                items.append(
+                    {
+                        "session_id": sess_id,
+                        "message_count": len(msgs),
+                        "last_timestamp": last_ts,
+                        "preview": preview,
+                    }
+                )
+            items.sort(key=lambda item: item["last_timestamp"], reverse=True)
+            return items
+
 
 memory = ConversationMemory()
 
@@ -257,8 +278,8 @@ DEFAULT_GEMINI_MODELS = (
     "gemini-3.1-flash-lite-preview",
     "gemini-3.5-flash-lite",
     "gemini-4-hydrogen",
-    "gemini-2.5-flash-lite",
     "gemini-3.8-flash",
+    "gemini-3.6-flash",
     "gemini-3-flash-preview",
 )
 GEMINI_RPM_COOLDOWN_S = 65.0
@@ -312,7 +333,9 @@ def _get_http_client() -> httpx.AsyncClient:
     """Return a shared keep-alive AsyncClient for LLM REST requests."""
     global _llm_http_client
     if _llm_http_client is None or _llm_http_client.is_closed:
-        _llm_http_client = httpx.AsyncClient(timeout=30.0)
+        _llm_http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(connect=5.0, read=18.0, write=10.0, pool=5.0)
+        )
     return _llm_http_client
 
 
@@ -394,10 +417,17 @@ async def call_gemini(
         if gemini_tools and round_idx < MAX_TOOL_ROUNDS:
             payload["tools"] = [{"functionDeclarations": gemini_tools}]
 
-        resp = await client.post(url, params={"key": api_key}, json=payload)
-        if resp.status_code == 400 and "generationConfig" in payload and "thinking" in resp.text.lower():
-            payload.pop("generationConfig", None)
-            resp = await client.post(url, params={"key": api_key}, json=payload)
+        headers = {"x-goog-api-key": api_key}
+        try:
+            resp = await client.post(url, headers=headers, json=payload)
+            if resp.status_code == 400 and "generationConfig" in payload and "thinking" in resp.text.lower():
+                payload.pop("generationConfig", None)
+                resp = await client.post(url, headers=headers, json=payload)
+        except (httpx.TimeoutException, httpx.NetworkError) as exc:
+            raise _GeminiRetryableError(
+                f"Gemini network/timeout ({model_name}): {type(exc).__name__}",
+                cooldown_s=GEMINI_TRANSIENT_COOLDOWN_S,
+            ) from exc
         if resp.status_code == 429:
             body = resp.text[:400]
             is_daily = "perday" in body.lower() or "per day" in body.lower()
@@ -405,10 +435,11 @@ async def call_gemini(
                 f"Gemini API error 429 ({model_name}): {body}",
                 cooldown_s=GEMINI_RPD_COOLDOWN_S if is_daily else GEMINI_RPM_COOLDOWN_S,
             )
-        if resp.status_code in (500, 502, 503, 504):
+        if resp.status_code in (404, 500, 502, 503, 504):
+            cd = GEMINI_RPD_COOLDOWN_S if resp.status_code == 404 else GEMINI_TRANSIENT_COOLDOWN_S
             raise _GeminiRetryableError(
                 f"Gemini API error {resp.status_code} ({model_name}): {resp.text[:300]}",
-                cooldown_s=GEMINI_TRANSIENT_COOLDOWN_S,
+                cooldown_s=cd,
             )
         if resp.is_error:
             raise RuntimeError(
@@ -639,3 +670,63 @@ async def chat_with_memory(
     reply = await ask_llm(message, history=history, mcp_client=mcp_client)
     memory.append_turn(session_id, message, reply)
     return reply, len(memory.get_history(session_id))
+
+
+def invalidate_static_docs_cache() -> None:
+    """Clear cached static Markdown manuals so next LLM call reloads from disk."""
+    global _STATIC_DOCS_CACHE
+    _STATIC_DOCS_CACHE = None
+
+
+def reset_model_cooldowns() -> int:
+    """Clear all active Gemini model rate-limit/transient cooldown entries."""
+    cleared = len(_MODEL_COOLDOWNS)
+    _MODEL_COOLDOWNS.clear()
+    return cleared
+
+
+def set_runtime_doc_mode(
+    rag_enabled: bool | None = None,
+    full_context_docs: bool | None = None,
+) -> None:
+    """Toggle RAG vs Full-Context mode at runtime."""
+    global RAG_ENABLED, FULL_CONTEXT_DOCS_ENABLED
+    if rag_enabled is not None:
+        RAG_ENABLED = bool(rag_enabled)
+        os.environ["RAG_ENABLED"] = "true" if RAG_ENABLED else "false"
+    if full_context_docs is not None:
+        FULL_CONTEXT_DOCS_ENABLED = bool(full_context_docs)
+        os.environ["FULL_CONTEXT_DOCS"] = "true" if FULL_CONTEXT_DOCS_ENABLED else "false"
+
+
+def get_llm_runtime_status() -> dict[str, Any]:
+    """Return safe runtime LLM configuration, fallback chain, and active cooldowns."""
+    now = time.monotonic()
+    active_cooldowns = [
+        {
+            "key_tag": f"...{key_tag}",
+            "model": model_name,
+            "remaining_s": max(1, int(expires_at - now)),
+        }
+        for (key_tag, model_name), expires_at in _MODEL_COOLDOWNS.items()
+        if expires_at > now
+    ]
+    static_docs = _load_static_docs() if FULL_CONTEXT_DOCS_ENABLED else ""
+    return {
+        "provider": os.getenv("LLM_PROVIDER", "gemini").strip().lower(),
+        "model_chain": _get_gemini_model_chain(),
+        "api_key_count": len(_get_gemini_api_keys()),
+        "groq_configured": bool(os.getenv("GROQ_API_KEY", "").strip()),
+        "rag_enabled": RAG_ENABLED,
+        "full_context_docs_enabled": FULL_CONTEXT_DOCS_ENABLED,
+        "static_docs_chars": len(static_docs),
+        "cooldowns": active_cooldowns,
+    }
+
+
+async def close_http_client() -> None:
+    """Close shared LLM keep-alive AsyncClient during server shutdown."""
+    global _llm_http_client
+    if _llm_http_client is not None and not _llm_http_client.is_closed:
+        await _llm_http_client.aclose()
+    _llm_http_client = None

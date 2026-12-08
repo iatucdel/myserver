@@ -906,6 +906,91 @@ def test_tts_gain_boosts_rms_without_clipping() -> None:
     assert np.max(np.abs(boost_arr)) <= 32767.0
 
 
+def test_gemini_timeout_fallback_and_header_auth() -> None:
+    import app.llm as llm_mod
+
+    captured: list[tuple[str, dict[str, Any] | None, dict[str, Any] | None]] = []
+
+    async def fake_post(
+        self: httpx.AsyncClient,
+        url: str,
+        *,
+        headers: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+        json: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        captured.append((url, headers, params))
+        req = httpx.Request("POST", url)
+        if "gemini-3-flash-preview" in url:
+            raise httpx.ReadTimeout("")
+        return httpx.Response(
+            200,
+            request=req,
+            json={"candidates": [{"content": {"role": "model", "parts": [{"text": "Timeout recovered"}]}}]},
+        )
+
+    async def _run() -> None:
+        llm_mod._MODEL_COOLDOWNS.clear()
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "LLM_PROVIDER": "gemini",
+                    "GEMINI_API_KEY": "secret-header-key-999",
+                    "GEMINI_FALLBACK_MODELS": "gemini-3-flash-preview,gemini-3.1-flash-lite-preview",
+                },
+            ),
+            patch.object(httpx.AsyncClient, "post", new=fake_post),
+        ):
+            out = await llm_mod.ask_llm("Xin chào", use_rag=False)
+
+        assert out == "Timeout recovered"
+        assert len(captured) == 2
+        for _, hdrs, prms in captured:
+            assert prms is None
+            assert hdrs is not None and hdrs.get("x-goog-api-key") == "secret-header-key-999"
+        llm_mod._MODEL_COOLDOWNS.clear()
+
+    asyncio.run(_run())
+
+
+def test_stt_prompt_and_network_retry() -> None:
+    import app.stt as stt_mod
+
+    attempts = 0
+    captured_data: list[dict[str, Any]] = []
+
+    async def fake_post(
+        self: httpx.AsyncClient,
+        url: str,
+        *,
+        data: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if data:
+            captured_data.append(data)
+        if attempts == 1:
+            raise httpx.ConnectError("DNS glitch")
+        req = httpx.Request("POST", url)
+        return httpx.Response(
+            200,
+            request=req,
+            json={"text": "Tăng âm lượng ESP32", "segments": [{"no_speech_prob": 0.05}]},
+        )
+
+    async def _run() -> None:
+        with patch.object(httpx.AsyncClient, "post", new=fake_post):
+            text = await stt_mod._upload_wav_to_groq("s.wav", b"RIFF0000", "groq-secret")
+        assert text == "Tăng âm lượng ESP32"
+        assert attempts == 2
+        assert "STM32" in captured_data[0]["prompt"]
+
+    asyncio.run(_run())
+
+
 
 
 

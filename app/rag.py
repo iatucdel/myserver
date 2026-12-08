@@ -164,7 +164,11 @@ async def _embed_batch(
         }
         resp: httpx.Response | None = None
         for attempt in range(3):
-            resp = await client.post(url, params={"key": api_key}, json=payload)
+            resp = await client.post(
+                url,
+                headers={"x-goog-api-key": api_key},
+                json=payload,
+            )
             if resp.status_code in (429, 503) and attempt < 2:
                 wait_s = 1.5 * (attempt + 1)
                 logger.warning(
@@ -442,6 +446,26 @@ class RAGStore:
 
 
 rag_store = RAGStore()
+
+
+def get_rag_runtime_status() -> dict[str, Any]:
+    """Return local RAG index metadata without making external API calls."""
+    if not rag_store._loaded:
+        rag_store._load_from_disk()
+    return {
+        "loaded": rag_store._loaded,
+        "chunk_count": len(rag_store._chunks),
+        "indexed_files": list(rag_store._files_meta.keys()),
+        "query_cache_size": len(rag_store._query_cache),
+    }
+
+
+async def close_embed_client() -> None:
+    """Close shared RAG embedding AsyncClient during server shutdown."""
+    global _embed_http_client
+    if _embed_http_client is not None and not _embed_http_client.is_closed:
+        await _embed_http_client.aclose()
+    _embed_http_client = None
 
 
 @router.post("/reindex")

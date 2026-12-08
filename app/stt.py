@@ -9,6 +9,29 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DEFAULT_PHOWHISPER_MODEL = "mad1999/pho-whisper-tiny-ct2"
+DEFAULT_STT_PROMPT = (
+    "Datalogger ABC2509, STM32, ESP32, RS485, Modbus, nhiệt độ, độ ẩm, "
+    "âm lượng, độ sáng, tắt tiếng, chế độ ngủ, Wi-Fi, cảm biến, kiểm tra lỗi, khởi động lại."
+)
+_stt_http_client: httpx.AsyncClient | None = None
+
+
+def _get_stt_http_client() -> httpx.AsyncClient:
+    """Return a shared keep-alive AsyncClient for Groq Whisper STT requests."""
+    global _stt_http_client
+    if _stt_http_client is None or _stt_http_client.is_closed:
+        _stt_http_client = httpx.AsyncClient(
+            timeout=httpx.Timeout(connect=5.0, read=20.0, write=10.0, pool=5.0)
+        )
+    return _stt_http_client
+
+
+async def close_stt_http_client() -> None:
+    """Close shared STT keep-alive AsyncClient during server shutdown."""
+    global _stt_http_client
+    if _stt_http_client is not None and not _stt_http_client.is_closed:
+        await _stt_http_client.aclose()
+    _stt_http_client = None
 
 # Known Whisper silence/noise hallucination phrases from YouTube training data
 HALLUCINATION_PHRASES = (
@@ -78,25 +101,43 @@ async def _upload_wav_to_groq(
     model_name = model or os.getenv("GROQ_ASR_MODEL", "whisper-large-v3-turbo")
     headers = {"Authorization": f"Bearer {api_key}"}
     files = {"file": (filename, wav_bytes, "audio/wav")}
-    data = {
+    prompt = os.getenv("STT_PROMPT", DEFAULT_STT_PROMPT).strip()
+    data: dict[str, str] = {
         "model": model_name,
         "language": language,
         "response_format": "verbose_json",
     }
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        resp = await client.post(
-            "https://api.groq.com/openai/v1/audio/transcriptions",
-            headers=headers,
-            files=files,
-            data=data,
-        )
-        resp.raise_for_status()
-        payload = resp.json()
-        segments = payload.get("segments", [])
-        if segments and all(seg.get("no_speech_prob", 0.0) > 0.6 for seg in segments):
-            return ""
-        text = payload.get("text", "").strip()
-        return "" if _is_hallucination(text) else text
+    if prompt:
+        data["prompt"] = prompt
+
+    client = _get_stt_http_client()
+    resp: httpx.Response | None = None
+    for attempt in range(2):
+        try:
+            resp = await client.post(
+                "https://api.groq.com/openai/v1/audio/transcriptions",
+                headers=headers,
+                files=files,
+                data=data,
+            )
+            if resp.is_error:
+                raise RuntimeError(
+                    f"Groq STT error {resp.status_code}: {resp.text[:300]}"
+                )
+            break
+        except (httpx.TimeoutException, httpx.NetworkError):
+            if attempt == 0:
+                await asyncio.sleep(0.5)
+                continue
+            raise
+
+    assert resp is not None
+    payload = resp.json()
+    segments = payload.get("segments", [])
+    if segments and all(seg.get("no_speech_prob", 0.0) > 0.6 for seg in segments):
+        return ""
+    text = payload.get("text", "").strip()
+    return "" if _is_hallucination(text) else text
 
 
 def has_human_speech(pcm_bytes: bytes) -> bool:

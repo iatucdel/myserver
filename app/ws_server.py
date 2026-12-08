@@ -9,6 +9,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.llm import chat_with_memory
 from app.mcp_client import DeviceMCPClient, MCPCallError
 from app.opus_codec import OpusDecoder
+from app.runtime import ActiveSession, session_registry
 from app.stt import transcribe_pcm16
 from app.tts import split_sentences_for_tts, text_to_opus_packets
 from app.voice_stream import F3VADSegmenter
@@ -302,16 +303,60 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
     segmenter = F3VADSegmenter()
     utterance_queue: asyncio.Queue[tuple[int, bytes]] = asyncio.Queue()
     turn_ctrl = TurnController()
-    mcp_client = DeviceMCPClient(session_id=session_id, send_json=websocket.send_json)
+
+    async def _on_stm32_recovery(msg: str) -> None:
+        session_registry.emit(
+            "stm32",
+            f"Cảnh báo STM32 recovery: {msg}",
+            level="warning",
+            session_id=session_id,
+            device_id=device_id or "unknown",
+        )
+
+    mcp_client = DeviceMCPClient(
+        session_id=session_id,
+        send_json=websocket.send_json,
+        on_stm32_recovery=_on_stm32_recovery,
+    )
+    client_ip = websocket.client.host if websocket.client else "unknown"
+    active_session = ActiveSession(
+        session_id=session_id,
+        device_id=device_id or "unknown",
+        memory_key=memory_key,
+        client_ip=client_ip,
+        mcp_client=mcp_client,
+    )
+    session_registry.register(active_session)
+    session_registry.emit(
+        "device",
+        f"ESP32 kết nối ({device_id or 'unknown'} @ {client_ip})",
+        session_id=session_id,
+        device_id=device_id or "unknown",
+    )
     discovery_task: asyncio.Task[None] | None = None
 
     async def _run_mcp_discovery() -> None:
         try:
-            await mcp_client.discover_tools(with_user_tools=False)
+            tools = await mcp_client.discover_tools(with_user_tools=False)
+            active_session.touch()
+            session_registry.emit(
+                "mcp",
+                f"Khám phá {len(tools)} MCP tools từ ESP32",
+                session_id=session_id,
+                device_id=device_id or "unknown",
+                data={"tools": [t.original_name for t in tools]},
+            )
         except asyncio.CancelledError:
             raise
         except MCPCallError as exc:
             logger.warning("Session %s | MCP discovery failed: %s", session_id, exc)
+            session_registry.emit(
+                "mcp",
+                f"MCP discovery thất bại: {exc}",
+                level="warning",
+                session_id=session_id,
+                device_id=device_id or "unknown",
+            )
         except Exception as exc:
             logger.error("Session %s | Unexpected MCP discovery error: %s", session_id, exc)
 
@@ -326,6 +371,7 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
         """Return server listening state to idle and notify ESP32 to stop mic."""
         nonlocal is_listening, idle_silence_ms
         is_listening = False
+        active_session.is_listening = False
         idle_silence_ms = 0
         segmenter.reset_audio_states()
         await websocket.send_json(
@@ -376,6 +422,14 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                     continue
 
                 if text:
+                    active_session.last_stt = text
+                    active_session.touch()
+                    session_registry.emit(
+                        "voice",
+                        f"STT: {text}",
+                        session_id=session_id,
+                        device_id=device_id or "unknown",
+                    )
                     await websocket.send_json(
                         {
                             "type": "stt",
@@ -398,6 +452,15 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         )
                     else:
                         reply, history_len = await chat_with_memory(memory_key, text)
+                    active_session.last_reply = reply
+                    active_session.turn_count += 1
+                    active_session.touch()
+                    session_registry.emit(
+                        "voice",
+                        f"AI: {reply}",
+                        session_id=session_id,
+                        device_id=device_id or "unknown",
+                    )
                     logger.info(
                         "Session %s | turn=%d | LLM reply (memory=%s, history=%d): %r",
                         session_id,
@@ -428,11 +491,19 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         {"type": "stt", "text": "", "session_id": session_id}
                     )
             except Exception as e:
-                logger.error("STT/LLM error in session %s (turn=%d): %s", session_id, turn_id, e)
+                err_msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+                logger.error("STT/LLM error in session %s (turn=%d): %s", session_id, turn_id, err_msg)
+                session_registry.emit(
+                    "voice",
+                    f"Lỗi STT/LLM: {err_msg}",
+                    level="error",
+                    session_id=session_id,
+                    device_id=device_id or "unknown",
+                )
                 if turn_ctrl.is_current(turn_id):
                     try:
                         await websocket.send_json(
-                            {"type": "error", "message": str(e), "session_id": session_id}
+                            {"type": "error", "message": err_msg, "session_id": session_id}
                         )
                     except Exception:
                         pass
@@ -501,12 +572,14 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
 
                     features = data.get("features")
                     if isinstance(features, dict) and features.get("mcp") is True:
+                        active_session.mcp_enabled = True
                         if discovery_task is not None and not discovery_task.done():
                             discovery_task.cancel()
                         discovery_task = asyncio.create_task(_run_mcp_discovery())
                         logger.info("Session %s | Started MCP tool discovery", session_id)
 
                 elif msg_type == "mcp":
+                    active_session.touch()
                     payload = data.get("payload")
                     if isinstance(payload, dict):
                         await mcp_client.handle_incoming(payload)
@@ -531,6 +604,8 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         manual_buffer.clear()
                         idle_silence_ms = 0
                         is_listening = True
+                        active_session.is_listening = True
+                        active_session.touch()
                         logger.info(
                             "Session %s | Listening started (mode=%s, turn=%d)",
                             session_id,
@@ -539,6 +614,7 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
                         )
                     elif state == "stop":
                         is_listening = False
+                        active_session.is_listening = False
                         idle_silence_ms = 0
                         if listen_mode == "manual" and manual_buffer:
                             processing_count += 1
@@ -593,6 +669,13 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
     finally:
         turn_ctrl.bump()
         mcp_client.close("WebSocket disconnected")
+        session_registry.unregister(session_id)
+        session_registry.emit(
+            "device",
+            f"ESP32 ngắt kết nối ({device_id or 'unknown'})",
+            session_id=session_id,
+            device_id=device_id or "unknown",
+        )
         if discovery_task is not None and not discovery_task.done():
             discovery_task.cancel()
             try:

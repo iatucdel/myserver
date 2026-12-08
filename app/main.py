@@ -1,14 +1,27 @@
+import asyncio
+from contextlib import asynccontextmanager
 import logging
 import os
+from pathlib import Path
+from typing import Any
 import uvicorn
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app.dashboard_api import router as dashboard_router
 from app.doc_converter import router as tools_router
-from app.llm import chat_with_memory, memory
+from app.llm import chat_with_memory, close_http_client, memory
 from app.ota import router as ota_router
-from app.rag import router as rag_router
+from app.rag import close_embed_client, router as rag_router
+from app.runtime import install_windows_loop_filter, session_registry
+from app.stt import close_stt_http_client
+from app.tts import close_tts_http_client
 from app.ws_server import router as ws_router
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
 
 
 class ChatRequest(BaseModel):
@@ -22,9 +35,65 @@ class ChatResponse(BaseModel):
     history_length: int
 
 
+def _configure_logging() -> None:
+    root_logger = logging.getLogger()
+    if not root_logger.handlers:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Initialize runtime hooks on startup and close HTTP connection pools cleanly on shutdown."""
+    _configure_logging()
+    install_windows_loop_filter(asyncio.get_running_loop())
+    session_registry.mark_server_started()
+    session_registry.emit("system", "Webserver khởi động hoàn tất")
+    try:
+        yield
+    finally:
+        await close_http_client()
+        await close_tts_http_client()
+        await close_embed_client()
+        await close_stt_http_client()
+
+
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
-    application = FastAPI(title="myserver", version="0.1.0")
+    application = FastAPI(title="myserver", version="0.2.0", lifespan=lifespan)
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    application.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+
+    @application.get("/", include_in_schema=False)
+    async def index_page() -> FileResponse:
+        """Serve the embedded Industrial IoT Web Dashboard."""
+        index_file = WEB_DIR / "index.html"
+        if not index_file.exists():
+            raise HTTPException(status_code=404, detail="Dashboard UI chưa được khởi tạo")
+        return FileResponse(index_file)
+
+    @application.get("/health", tags=["system"])
+    async def healthcheck() -> JSONResponse:
+        """Lightweight liveness/readiness healthcheck endpoint."""
+        return JSONResponse(
+            {
+                "status": "ok",
+                "uptime_s": session_registry.server_uptime_s(),
+                "active_devices": session_registry.active_count(),
+            }
+        )
 
     @application.post("/chat", response_model=ChatResponse)
     async def chat(req: ChatRequest) -> ChatResponse:
@@ -42,11 +111,12 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=502, detail=f"LLM error: {e}")
 
     @application.delete("/chat/{session_id}")
-    async def clear_chat(session_id: str) -> dict[str, object]:
+    async def clear_chat(session_id: str) -> dict[str, Any]:
         """Clear stored conversation history for a session."""
         existed = memory.clear(session_id)
         return {"session_id": session_id, "cleared": existed}
 
+    application.include_router(dashboard_router)
     application.include_router(ota_router)
     application.include_router(tools_router)
     application.include_router(rag_router)
@@ -59,10 +129,7 @@ app = create_app()
 
 def main() -> None:
     """Application entry point."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
+    _configure_logging()
     host = os.getenv("SERVER_HOST", "0.0.0.0")
     port = int(os.getenv("SERVER_PORT", "8000"))
     uvicorn.run("app.main:app", host=host, port=port, reload=True)

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Datalogger ABC2509 — Trung tâm Điều khiển ESP32 &amp; AI</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">ABC</div>
+        <div>
+          <div class="brand-title">Datalogger Hub</div>
+          <div class="brand-sub">ESP32-S3 · STM32 · MCP</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Menu chính">
+        <button class="nav-btn active" data-tab="overview">
+          <span class="nav-dot"></span>Tổng quan &amp; Cảm biến
+        </button>
+        <button class="nav-btn" data-tab="devices">
+          <span class="nav-dot"></span>Thiết bị &amp; MCP
+        </button>
+        <button class="nav-btn" data-tab="chat">
+          <span class="nav-dot"></span>AI Chat &amp; Lịch sử
+        </button>
+        <button class="nav-btn" data-tab="docs">
+          <span class="nav-dot"></span>Tài liệu &amp; RAG
+        </button>
+        <button class="nav-btn" data-tab="settings">
+          <span class="nav-dot"></span>Cấu hình &amp; Nhật ký
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="conn-pill" id="sse-status">
+          <span class="pulse-dot offline" id="sse-dot"></span>
+          <span id="sse-label">Đang kết nối SSE...</span>
+        </div>
+        <div class="uptime-line" id="sidebar-uptime">Uptime: --</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Tổng quan &amp; Giám sát Cảm biến</h1>
+          <p class="subtitle" id="page-subtitle">Giám sát ESP32-S3, STM32 Datalogger ABC2509 và trợ lý giọng nói AI</p>
+        </div>
+        <div class="topbar-actions">
+          <select id="global-device-select" class="select-input" title="Chọn ESP32 đang kết nối">
+            <option value="">-- Chưa có ESP32 online --</option>
+          </select>
+          <button class="btn btn-secondary" id="btn-refresh-all">Làm mới</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: OVERVIEW & SENSORS -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="card kpi-card">
+            <div class="kpi-label">ESP32 Online</div>
+            <div class="kpi-value" id="kpi-devices">0</div>
+            <div class="kpi-meta" id="kpi-devices-meta">Chờ thiết bị kết nối /f3/v1/</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">LLM Pipeline</div>
+            <div class="kpi-value" id="kpi-llm">Gemini</div>
+            <div class="kpi-meta" id="kpi-llm-meta">--</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">TTS Engine</div>
+            <div class="kpi-value" id="kpi-tts">--</div>
+            <div class="kpi-meta" id="kpi-tts-meta">--</div>
+          </div>
+          <div class="card kpi-card">
+            <div class="kpi-label">Tri thức Tài liệu</div>
+            <div class="kpi-value" id="kpi-docs">--</div>
+            <div class="kpi-meta" id="kpi-docs-meta">--</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Thông số Cảm biến STM32 (Live MCP)</h2>
+              <div class="inline-actions">
+                <label class="toggle-label">
+                  <input type="checkbox" id="chk-auto-poll"> Tự động 5s
+                </label>
+                <button class="btn btn-primary btn-sm" id="btn-read-sensors">Đọc cảm biến</button>
+              </div>
+            </div>
+            <div class="sensor-grid" id="sensor-grid">
+              <div class="sensor-box"><span>Nhiệt độ</span><strong id="val-temp">-- °C</strong></div>
+              <div class="sensor-box"><span>Độ ẩm</span><strong id="val-hum">-- %</strong></div>
+              <div class="sensor-box"><span>Nguồn cấp</span><strong id="val-volt">-- V</strong></div>
+              <div class="sensor-box"><span>pH</span><strong id="val-ph">--</strong></div>
+              <div class="sensor-box"><span>TSS</span><strong id="val-tss">-- mg/L</strong></div>
+              <div class="sensor-box"><span>Lưu lượng</span><strong id="val-flow">-- m³/h</strong></div>
+              <div class="sensor-box"><span>Bản ghi lưu</span><strong id="val-records">--</strong></div>
+              <div class="sensor-box"><span>Trạng thái RS485</span><strong id="val-rs485">--</strong></div>
+            </div>
+            <div class="muted-note" id="sensor-updated-at">Chọn một ESP32 đang online và nhấn "Đọc cảm biến" để lấy dữ liệu thời gian thực qua MCP.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Điều khiển nhanh ESP32 &amp; STM32</h2>
+              <button class="btn btn-secondary btn-sm" id="btn-read-status">Đọc trạng thái Board</button>
+            </div>
+
+            <div class="control-group">
+              <div class="control-row">
+                <label for="rng-volume">Âm lượng loa: <strong id="lbl-volume">65%</strong></label>
+                <input type="range" id="rng-volume" min="0" max="100" value="65">
+                <button class="btn btn-sm btn-primary" id="btn-set-volume">Đặt</button>
+              </div>
+              <div class="control-row">
+                <label for="rng-brightness">Độ sáng màn hình: <strong id="lbl-brightness">80%</strong></label>
+                <input type="range" id="rng-brightness" min="5" max="100" value="80">
+                <button class="btn btn-sm btn-primary" id="btn-set-brightness">Đặt</button>
+              </div>
+            </div>
+
+            <div class="btn-wrap">
+              <button class="btn btn-secondary btn-sm" id="btn-mute-on">Tắt tiếng</button>
+              <button class="btn btn-secondary btn-sm" id="btn-mute-off">Mở tiếng</button>
+              <button class="btn btn-secondary btn-sm" id="btn-theme-dark">Theme Dark</button>
+              <button class="btn btn-secondary btn-sm" id="btn-theme-light">Theme Light</button>
+              <button class="btn btn-primary btn-sm" id="btn-start-log">Bắt đầu Log</button>
+              <button class="btn btn-danger btn-sm" id="btn-stop-log">Dừng Log</button>
+              <button class="btn btn-secondary btn-sm" id="btn-check-faults">Kiểm tra lỗi</button>
+              <button class="btn btn-secondary btn-sm" id="btn-clear-faults">Xóa lỗi STM32</button>
+            </div>
+            <pre class="code-box compact" id="quick-control-output">Chưa có lệnh điều khiển nào được gửi.</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Điểm kết nối mạng LAN cho Firmware ESP32</h2>
+            <span class="badge badge-ok" id="lan-ip-badge">LAN: --</span>
+          </div>
+          <div class="endpoint-grid">
+            <div class="endpoint-item">
+              <span class="endpoint-label">WebSocket Endpoint</span>
+              <code id="ep-ws-url">--</code>
+              <button class="btn btn-sm btn-secondary copy-btn" data-copy="ep-ws-url">Copy</button>
+            </div>
+            <div class="endpoint-item">
+              <span class="endpoint-label">OTA Config Endpoint</span>
+              <code id="ep-ota-url">--</code>
+              <button class="btn btn-sm btn-secondary copy-btn" data-copy="ep-ota-url">Copy</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DEVICES & MCP -->
+      <section class="tab-panel" id="tab-devices">
+        <div class="card">
+          <div class="card-header">
+            <h2>Danh sách ESP32 đang kết nối</h2>
+            <span class="muted-note" id="devices-count-label">0 thiết bị</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Device ID</th>
+                  <th>Session ID</th>
+                  <th>IP / Uptime</th>
+                  <th>MCP</th>
+                  <th>STM32</th>
+                  <th>Lượt nói gần nhất</th>
+                </tr>
+              </thead>
+              <tbody id="devices-tbody">
+                <tr><td colspan="6" class="empty-cell">Chưa có ESP32 nào kết nối tới /f3/v1/.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>MCP Tool Runner</h2>
+            </div>
+            <div class="form-stack">
+              <label>Thiết bị đích</label>
+              <select id="mcp-device-select" class="select-input full"></select>
+
+              <label>Chọn MCP Tool</label>
+              <select id="mcp-tool-select" class="select-input full"></select>
+              <div class="muted-note" id="mcp-tool-desc">Chọn thiết bị để xem danh sách MCP tool đã khám phá.</div>
+
+              <label>Tham số JSON (arguments)</label>
+              <textarea id="mcp-args-input" class="textarea-input" rows="5">{}</textarea>
+
+              <button class="btn btn-primary" id="btn-run-mcp">Thực thi Tool qua WebSocket</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Kết quả trả về từ ESP32</h2>
+              <span class="badge" id="mcp-elapsed-badge">-- ms</span>
+            </div>
+            <pre class="code-box" id="mcp-result-box">Kết quả JSON-RPC 2.0 sẽ hiển thị ở đây...</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AI CHAT & HISTORY -->
+      <section class="tab-panel" id="tab-chat">
+        <div class="chat-layout">
+          <div class="card history-sidebar">
+            <div class="card-header">
+              <h2>Phiên hội thoại đã lưu</h2>
+              <button class="btn btn-sm btn-secondary" id="btn-refresh-history">Tải lại</button>
+            </div>
+            <div class="history-list" id="history-session-list"></div>
+          </div>
+
+          <div class="card chat-main">
+            <div class="card-header">
+              <div>
+                <h2>AI Console</h2>
+                <span class="muted-note" id="chat-session-label">Phiên: web-console</span>
+              </div>
+              <div class="inline-actions">
+                <select id="chat-mcp-device" class="select-input" title="Gắn ESP32 để AI có thể gọi MCP tool">
+                  <option value="">Không gắn MCP thiết bị</option>
+                </select>
+                <button class="btn btn-sm btn-danger" id="btn-clear-history">Xóa lịch sử phiên</button>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+              <div class="empty-cell">Bắt đầu nhắn tin hoặc chọn một phiên bên trái để xem lịch sử.</div>
+            </div>
+
+            <form class="chat-form" id="chat-form">
+              <input type="text" id="chat-input" class="text-input" placeholder="Nhập câu hỏi (ví dụ: Nhiệt độ cảm biến hiện tại? hoặc Chân RS485 là chân nào?)..." required>
+              <button type="submit" class="btn btn-primary" id="btn-send-chat">Gửi</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DOCS & RAG -->
+      <section class="tab-panel" id="tab-docs">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Tải lên Tài liệu Kỹ thuật</h2>
+            </div>
+            <form id="upload-form" class="form-stack">
+              <label>Chọn file (.md, .pdf, .docx, .xlsx, ảnh...)</label>
+              <input type="file" id="doc-file-input" class="file-input" required>
+              <label class="toggle-label">
+                <input type="checkbox" id="chk-auto-convert" checked> Tự động chuyển sang Markdown (nếu là PDF/DOCX/ảnh)
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="chk-overwrite" checked> Ghi đè nếu trùng tên
+              </label>
+              <button type="submit" class="btn btn-primary" id="btn-upload-doc">Tải lên</button>
+            </form>
+            <div class="muted-note" id="upload-status"></div>
+
+            <hr class="divider">
+            <div class="card-header">
+              <h2>Kiểm tra Hybrid RAG</h2>
+              <button class="btn btn-sm btn-secondary" id="btn-reindex-rag">Reindex RAG</button>
+            </div>
+            <div class="inline-form">
+              <input type="text" id="rag-query-input" class="text-input" placeholder="Tìm thử trong tài liệu (ví dụ: lỗi E04)...">
+              <button class="btn btn-primary btn-sm" id="btn-search-rag">Tìm</button>
+            </div>
+            <pre class="code-box compact" id="rag-search-output">Chưa có truy vấn RAG.</pre>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Tài liệu Markdown trong hệ thống</h2>
+              <button class="btn btn-sm btn-secondary" id="btn-refresh-docs">Làm mới</button>
+            </div>
+            <div id="md-files-list" class="doc-list"></div>
+            <label class="mt-12">Xem nội dung Markdown</label>
+            <pre class="code-box tall" id="md-preview-box">Chọn một file .md ở trên để xem nội dung...</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: SETTINGS & LIVE LOGS -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h2>Cấu hình Runtime (TTS &amp; Tri thức)</h2>
+            </div>
+            <form id="settings-form" class="form-stack">
+              <label>TTS Provider</label>
+              <select id="set-tts-provider" class="select-input full">
+                <option value="piper">Piper Offline (vi_VN-vais1000-medium)</option>
+                <option value="google">Google Translate TTS (Online)</option>
+                <option value="edge">Microsoft Edge TTS</option>
+                <option value="gemini">Gemini TTS</option>
+              </select>
+
+              <label>Âm lượng TTS Gain: <strong id="lbl-set-gain">1.80</strong></label>
+              <input type="range" id="set-tts-gain" min="0.5" max="3.0" step="0.1" value="1.8">
+
+              <label>Tốc độ đọc Piper (length_scale — nhỏ=nhanh, lớn=chậm): <strong id="lbl-set-scale">1.10</strong></label>
+              <input type="range" id="set-piper-scale" min="0.7" max="1.6" step="0.05" value="1.1">
+
+              <label class="toggle-label">
+                <input type="checkbox" id="set-full-context"> Nạp tĩnh Full-Context tài liệu vào System Prompt
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="set-rag-enabled"> Bật Hybrid RAG tìm kiếm theo đoạn
+              </label>
+
+              <button type="submit" class="btn btn-primary">Lưu cấu hình Runtime</button>
+            </form>
+            <div class="muted-note" id="settings-save-msg">Thay đổi áp dụng ngay lập tức trên server đang chạy.</div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Chuỗi Fallback LLM &amp; Cooldown</h2>
+              <button class="btn btn-sm btn-secondary" id="btn-reset-cooldowns">Xóa Cooldown</button>
+            </div>
+            <div id="llm-chain-box" class="pill-wrap"></div>
+            <h3 class="sub-heading">Model đang tạm nghỉ (Cooldown)</h3>
+            <div id="llm-cooldowns-box" class="muted-note">Không có model nào đang cooldown.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Nhật ký Sự kiện Realtime (SSE)</h2>
+            <div class="inline-actions">
+              <select id="log-filter-select" class="select-input">
+                <option value="all">Tất cả loại</option>
+                <option value="device">Device</option>
+                <option value="mcp">MCP</option>
+                <option value="voice">Voice / STT / AI</option>
+                <option value="stm32">STM32 Recovery</option>
+                <option value="chat">WebChat</option>
+                <option value="docs">Docs</option>
+                <option value="system">System</option>
+              </select>
+              <button class="btn btn-sm btn-secondary" id="btn-clear-logs">Xóa khung log</button>
+            </div>
+          </div>
+          <div class="log-console" id="log-console"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

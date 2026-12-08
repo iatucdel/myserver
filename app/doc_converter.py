@@ -329,6 +329,7 @@ async def _upload_to_gemini_files(
     """Upload large file via Gemini Files API resumable upload. Returns (file_uri, resource_name)."""
     init_url = "https://generativelanguage.googleapis.com/upload/v1beta/files"
     init_headers = {
+        "x-goog-api-key": api_key,
         "X-Goog-Upload-Protocol": "resumable",
         "X-Goog-Upload-Command": "start",
         "X-Goog-Upload-Header-Content-Length": str(len(file_bytes)),
@@ -338,7 +339,6 @@ async def _upload_to_gemini_files(
     async with httpx.AsyncClient(timeout=120.0) as client:
         init_resp = await client.post(
             init_url,
-            params={"key": api_key},
             headers=init_headers,
             json={"file": {"display_name": display_name}},
         )
@@ -370,7 +370,7 @@ async def _delete_gemini_file(resource_name: str, api_key: str) -> None:
     url = f"https://generativelanguage.googleapis.com/v1beta/{resource_name}"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            await client.delete(url, params={"key": api_key})
+            await client.delete(url, headers={"x-goog-api-key": api_key})
     except Exception as exc:
         logger.debug("Could not delete temporary Gemini file %s: %s", resource_name, exc)
 
@@ -389,7 +389,11 @@ async def _call_gemini_generate(
         max_attempts = 3
         resp: httpx.Response | None = None
         for attempt in range(max_attempts):
-            resp = await client.post(url, params={"key": api_key}, json=payload)
+            resp = await client.post(
+                url,
+                headers={"x-goog-api-key": api_key},
+                json=payload,
+            )
             if resp.status_code in (429, 503) and attempt < max_attempts - 1:
                 wait_s = 1.5 * (attempt + 1)
                 logger.warning(

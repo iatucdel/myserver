@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import threading
 import time
+from typing import Any
 import wave
 import av
 import edge_tts
@@ -183,7 +184,12 @@ async def synthesize_with_gemini(
     max_attempts = 4
     resp: httpx.Response | None = None
     for attempt in range(max_attempts):
-        resp = await client.post(url, params={"key": api_key}, json=payload, timeout=45.0)
+        resp = await client.post(
+            url,
+            headers={"x-goog-api-key": api_key},
+            json=payload,
+            timeout=45.0,
+        )
         if resp.status_code in (429, 503) and attempt < max_attempts - 1:
             retry_after = resp.headers.get("retry-after", "")
             try:
@@ -524,3 +530,45 @@ async def text_to_opus_packets(
         target_sample_rate=target_sample_rate,
         frame_duration_ms=frame_duration_ms,
     )
+
+
+def get_tts_runtime_status() -> dict[str, Any]:
+    """Return active TTS provider, gain, speed, and fallback state."""
+    now = time.monotonic()
+    cooldown_rem = max(0, int(_edge_cooldown_until - now))
+    return {
+        "provider": os.getenv("TTS_PROVIDER", DEFAULT_TTS_PROVIDER).strip().lower(),
+        "gain": _get_tts_gain(),
+        "piper_length_scale": _get_piper_length_scale(),
+        "piper_available": DEFAULT_PIPER_MODEL_PATH.exists(),
+        "edge_rate": os.getenv("EDGE_TTS_RATE", DEFAULT_EDGE_RATE),
+        "edge_cooldown_remaining_s": cooldown_rem,
+    }
+
+
+def set_runtime_tts_config(
+    provider: str | None = None,
+    gain: float | None = None,
+    piper_length_scale: float | None = None,
+) -> dict[str, Any]:
+    """Update runtime TTS provider, loudness gain, and Piper reading speed."""
+    if provider is not None:
+        cleaned = provider.strip().lower()
+        if cleaned not in ("piper", "google", "edge", "gemini"):
+            raise ValueError(f"TTS provider không hợp lệ: {provider}")
+        os.environ["TTS_PROVIDER"] = cleaned
+    if gain is not None:
+        clamped_gain = _get_tts_gain(gain)
+        os.environ["TTS_GAIN"] = f"{clamped_gain:.2f}"
+    if piper_length_scale is not None:
+        clamped_scale = _get_piper_length_scale(piper_length_scale)
+        os.environ["PIPER_LENGTH_SCALE"] = f"{clamped_scale:.2f}"
+    return get_tts_runtime_status()
+
+
+async def close_tts_http_client() -> None:
+    """Close shared TTS keep-alive AsyncClient during server shutdown."""
+    global _tts_http_client
+    if _tts_http_client is not None and not _tts_http_client.is_closed:
+        await _tts_http_client.aclose()
+    _tts_http_client = None
