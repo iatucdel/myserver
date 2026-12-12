@@ -11,7 +11,7 @@ class ESP32WSClient:
 
     def __init__(
         self,
-        ws_url: str = "ws://127.0.0.1:8000/f3/v1/",
+        ws_url: str = "ws://127.0.0.1:8000/datalogger-host/v1/",
         device_id: str = "AA:BB:CC:DD:EE:FF",
         sample_rate: int = 16000,
         frame_duration_ms: int = 60,
@@ -33,7 +33,7 @@ class ESP32WSClient:
         self._decoder = OpusDecoder(sample_rate=self.server_sample_rate)
 
     async def connect(self) -> dict:
-        """Connect to server WebSocket and perform F3 `hello` handshake."""
+        """Connect to server WebSocket and perform Datalogger Host `hello` handshake."""
         self._ws = await websockets.connect(
             self.ws_url,
             additional_headers={"Device-Id": self.device_id},

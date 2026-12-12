@@ -1,4 +1,4 @@
-# HƯỚNG DẪN TÍCH HỢP FIRMWARE ESP32-S3 VỚI SERVER `F3` (`myserver`)
+# HƯỚNG DẪN TÍCH HỢP FIRMWARE ESP32-S3 VỚI SERVER `Datalogger Host` (`myserver`)
 
 Tài liệu này mô tả đầy đủ giao thức mạng, định dạng âm thanh Opus, chuỗi bản tin JSON và máy trạng thái mà firmware **ESP32-S3** cần tuân thủ để kết nối trực tiếp với `myserver`.
 
@@ -16,9 +16,9 @@ Tài liệu này mô tả đầy đủ giao thức mạng, định dạng âm th
    Server mặc định lắng nghe `0.0.0.0:8000` (cả HTTP OTA lẫn WebSocket).
 3. **Mở Windows Firewall cổng `8000` TCP** (chạy PowerShell bằng Administrator nếu ESP32 bị timeout):
    ```powershell
-   New-NetFirewallRule -DisplayName "F3 Server 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow
+   New-NetFirewallRule -DisplayName "Datalogger Host Server 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow
    ```
-4. **Kiểm tra nhanh từ trình duyệt laptop:** Mở `http://127.0.0.1:8000/f3/ota/` để xem JSON trả về và IP LAN trong trường `websocket.url`.
+4. **Kiểm tra nhanh từ trình duyệt laptop:** Mở `http://127.0.0.1:8000/datalogger-host/ota/` để xem JSON trả về và IP LAN trong trường `websocket.url`.
 
 ---
 
@@ -29,17 +29,17 @@ sequenceDiagram
     participant E as ESP32-S3
     participant S as myserver (:8000)
 
-    E->>S: 1. POST http://<IP_LAN>:8000/f3/ota/ (Device-Id, Client-Id)
-    S-->>E: 200 JSON { websocket: { url: "ws://<IP_LAN>:8000/f3/v1/", version: 1 } }
+    E->>S: 1. POST http://<IP_LAN>:8000/datalogger-host/ota/ (Device-Id, Client-Id)
+    S-->>E: 200 JSON { websocket: { url: "ws://<IP_LAN>:8000/datalogger-host/v1/", version: 1 } }
 
-    E->>S: 2. WebSocket Connect ws://<IP_LAN>:8000/f3/v1/ (Header: Device-Id)
+    E->>S: 2. WebSocket Connect ws://<IP_LAN>:8000/datalogger-host/v1/ (Header: Device-Id)
     E->>S: JSON {"type": "hello", ...}
     S-->>E: JSON {"type": "hello", "session_id": "...", "audio_params": {sample_rate: 24000}}
 ```
 
-### Bước 1: HTTP OTA Bootstrap (`/f3/ota/`)
+### Bước 1: HTTP OTA Bootstrap (`/datalogger-host/ota/`)
 
-- **URL:** `http://<IP_LAN_LAPTOP>:8000/f3/ota/` (hỗ trợ `POST`, `GET`, `OPTIONS`, có hoặc không có `/` ở cuối).
+- **URL:** `http://<IP_LAN_LAPTOP>:8000/datalogger-host/ota/` (hỗ trợ `POST`, `GET`, `OPTIONS`, có hoặc không có `/` ở cuối).
 - **Headers ESP32 gửi lên:**
   - `Device-Id`: Địa chỉ MAC của ESP32 (ví dụ `AA:BB:CC:DD:EE:FF`) — dùng định danh thiết bị trong log/session.
   - `Client-Id`: UUID của thiết bị.
@@ -57,7 +57,7 @@ sequenceDiagram
     "server_time": { "timestamp": 1794156078565, "timezone_offset": 420 },
     "firmware": { "version": "1.6.2", "url": "" },
     "websocket": {
-      "url": "ws://192.168.1.11:8000/f3/v1/",
+      "url": "ws://192.168.1.11:8000/datalogger-host/v1/",
       "token": "",
       "version": 1
     }
@@ -68,13 +68,13 @@ sequenceDiagram
   - Server **không** trả trường `activation` nên ESP32 bỏ qua bước kích hoạt và đi thẳng sang WebSocket.
   - `websocket.version = 1`: **Mọi binary WebSocket frame đều là raw Opus packet thuần**, không bọc header `BinaryProtocol2` (16 byte) hay `BinaryProtocol3` (4 byte).
 
-> **Nếu dùng nền tảng firmware `xiaozhi-esp32`:** Chỉ cần cấu hình `Default OTA URL` trong `idf.py menuconfig` (hoặc nhập `ota_url` trong Captive Portal lúc cài Wi-Fi) thành `http://<IP_LAN_LAPTOP>:8000/f3/ota/`. Firmware sẽ tự đọc `websocket.url` từ JSON trên để nối vào `/f3/v1/`.
+> **Nếu dùng nền tảng firmware `xiaozhi-esp32`:** Chỉ cần cấu hình `Default OTA URL` trong `idf.py menuconfig` (hoặc nhập `ota_url` trong Captive Portal lúc cài Wi-Fi) thành `http://<IP_LAN_LAPTOP>:8000/datalogger-host/ota/`. Firmware sẽ tự đọc `websocket.url` từ JSON trên để nối vào `/datalogger-host/v1/`.
 
 ---
 
-### Bước 2: Kết nối WebSocket & Bắt tay `hello` (`/f3/v1/`)
+### Bước 2: Kết nối WebSocket & Bắt tay `hello` (`/datalogger-host/v1/`)
 
-- **URL:** Lấy từ `websocket.url` (`ws://<IP_LAN_LAPTOP>:8000/f3/v1/`).
+- **URL:** Lấy từ `websocket.url` (`ws://<IP_LAN_LAPTOP>:8000/datalogger-host/v1/`).
 - **Header:** `Device-Id: <MAC_ADDRESS>`
 - **ESP32 gửi ngay sau khi mở socket:**
   ```json

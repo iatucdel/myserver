@@ -213,7 +213,7 @@ def test_ws_mcp_handshake_discovery_and_stm32_recovery() -> None:
     client = TestClient(app)
 
     with client.websocket_connect(
-        "/f3/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
+        "/datalogger-host/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
     ) as ws:
         ws.send_json(
             {

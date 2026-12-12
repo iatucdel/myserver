@@ -2,7 +2,7 @@
 
 > **Tài liệu thiết kế & lộ trình triển khai độc lập cho phần Người 2 (Tài – Tầng 4 & 5)** trong Đồ án Tốt nghiệp (ĐATN): Hệ thống Datalogger công nghiệp STM32 + ESP32-S3 tích hợp Trợ lý AI Giọng nói, RAG & Kiểm soát Ảo giác.
 >
-> **Nguyên tắc cốt lõi:** Tự xây dựng 100% mã nguồn server riêng bằng **Python (FastAPI)** (chạy trực tiếp bằng Python `venv` cho bản demo ban đầu, có thể đóng gói Docker sau khi hoàn thiện), không phụ thuộc vào mã nguồn hay Cloud bên ngoài, **tuân thủ đúng giao thức mạng/âm thanh của hệ thống F3 trên ESP32-S3** để kết nối thông suốt với phần cứng.
+> **Nguyên tắc cốt lõi:** Tự xây dựng 100% mã nguồn server riêng bằng **Python (FastAPI)** (chạy trực tiếp bằng Python `venv` cho bản demo ban đầu, có thể đóng gói Docker sau khi hoàn thiện), không phụ thuộc vào mã nguồn hay Cloud bên ngoài, **tuân thủ đúng giao thức mạng/âm thanh của hệ thống Datalogger Host trên ESP32-S3** để kết nối thông suốt với phần cứng.
 
 ---
 
@@ -51,22 +51,22 @@ flowchart LR
 
 ## 3. ĐẶC TẢ GIAO THỨC GIAO TIẾP VỚI ESP32-S3 (BẮT BUỘC TUÂN THỦ)
 
-Để firmware ESP32-S3 (nền tảng `F3`) kết nối được với `myserver` mà chỉ cần đổi URL trong firmware, server tự viết **phải** tuân thủ chính xác các bản tin sau:
+Để firmware ESP32-S3 (nền tảng `Datalogger Host`) kết nối được với `myserver` mà chỉ cần đổi URL trong firmware, server tự viết **phải** tuân thủ chính xác các bản tin sau:
 
 ### 3.1. Bắt tay OTA (HTTP)
-- **Endpoint:** `POST /f3/ota/` (thêm `GET /f3/ota/` để kiểm tra sức khỏe).
+- **Endpoint:** `POST /datalogger-host/ota/` (thêm `GET /datalogger-host/ota/` để kiểm tra sức khỏe).
 - **Headers từ ESP32:** `Device-Id` (MAC address), `Client-Id`.
 - **JSON Response trả về cho ESP32:**
   ```json
   {
     "server_time": { "timestamp": 1794156078565, "timezone_offset": 420 },
     "firmware": { "version": "1.0.0", "url": "" },
-    "websocket": { "url": "ws://<SERVER_LAN_IP>:8000/f3/v1/", "token": "", "version": 1 }
+    "websocket": { "url": "ws://<SERVER_LAN_IP>:8000/datalogger-host/v1/", "token": "", "version": 1 }
   }
   ```
 
 ### 3.2. Kết nối WebSocket & Bắt tay `hello`
-- **Endpoint:** `ws://<SERVER_IP>:8000/f3/v1/`
+- **Endpoint:** `ws://<SERVER_IP>:8000/datalogger-host/v1/`
 - **Bước 1 – Client gửi `hello`:**
   ```json
   {
@@ -154,7 +154,7 @@ myserver/
 ├── app/
 │   ├── main.py                   # Điểm khởi động FastAPI (HTTP OTA + WebSocket + Telemetry API)
 │   ├── config.py                 # Đọc biến môi trường & cấu hình
-│   ├── protocol/                 # Giao thức F3: OTA handler, WS session, Opus 60ms rate controller
+│   ├── protocol/                 # Giao thức Datalogger Host: OTA handler, WS session, Opus 60ms rate controller
 │   ├── ai/                       # Pipeline: VAD (Silero), ASR (Groq Whisper), LLM (Gemini/Groq), TTS (EdgeTTS)
 │   ├── mcp/                      # Device MCP Manager (JSON-RPC) + Server MCP Tools
 │   ├── rag/                      # ChromaDB indexer & search_datalogger_manual
@@ -172,8 +172,8 @@ myserver/
 ### Giai đoạn 1: Nền tảng Voice Server & Giả lập ESP32-S3 (Mục tiêu hôm nay)
 - [x] Tạo môi trường ảo Python (`.venv`), `requirements.txt`, `.env.example` (bỏ qua Docker cho bản demo ban đầu, chạy trực tiếp trên máy với Python 3.13 & `ffmpeg` đã có sẵn).
 - [ ] Viết `app/main.py` với 2 endpoint tối thiểu:
-  - `POST /f3/ota/` (cấp địa chỉ WebSocket).
-  - `WS /f3/v1/` (nhận `hello`, nhận audio Opus/PCM $\rightarrow$ Groq Whisper ASR $\rightarrow$ Gemini/Groq LLM $\rightarrow$ EdgeTTS $\rightarrow$ mã hóa Opus $\rightarrow$ gửi đều nhịp 60ms).
+  - `POST /datalogger-host/ota/` (cấp địa chỉ WebSocket).
+  - `WS /datalogger-host/v1/` (nhận `hello`, nhận audio Opus/PCM $\rightarrow$ Groq Whisper ASR $\rightarrow$ Gemini/Groq LLM $\rightarrow$ EdgeTTS $\rightarrow$ mã hóa Opus $\rightarrow$ gửi đều nhịp 60ms).
 - [ ] Viết `simulator/esp32_simulator.py`: Giả lập ESP32-S3 trên PC (thu âm Micro máy tính gửi lên `myserver` và phát âm thanh phản hồi ra loa) để kiểm chứng đàm thoại giọng nói 2 chiều mượt mà.
 
 ### Giai đoạn 2: Tích hợp Device MCP Giả lập (Tương tác Datalogger)

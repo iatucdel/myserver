@@ -12,7 +12,7 @@ from app.opus_codec import OpusDecoder
 from app.runtime import ActiveSession, session_registry
 from app.stt import transcribe_pcm16
 from app.tts import split_sentences_for_tts, text_to_opus_packets
-from app.voice_stream import F3VADSegmenter
+from app.voice_stream import DataloggerHostVADSegmenter
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["esp32-ws"])
@@ -280,8 +280,8 @@ async def stream_reply_as_tts_sentences(
     await websocket.send_json({"type": "tts", "state": "stop", "session_id": session_id})
 
 
-@router.websocket("/f3/v1/")
-async def f3_ws_endpoint(websocket: WebSocket) -> None:
+@router.websocket("/datalogger-host/v1/")
+async def datalogger_host_ws_endpoint(websocket: WebSocket) -> None:
     """Server-side WebSocket communication layer for ESP32 audio streaming."""
     await websocket.accept()
     session_id = str(uuid.uuid4())
@@ -300,7 +300,7 @@ async def f3_ws_endpoint(websocket: WebSocket) -> None:
     idle_timeout_ms = DEFAULT_IDLE_TIMEOUT_MS
 
     decoder = OpusDecoder(sample_rate=sample_rate_in)
-    segmenter = F3VADSegmenter()
+    segmenter = DataloggerHostVADSegmenter()
     utterance_queue: asyncio.Queue[tuple[int, bytes]] = asyncio.Queue()
     turn_ctrl = TurnController()
 

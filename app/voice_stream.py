@@ -7,7 +7,7 @@ FRAME_MS = 60
 SAMPLES_PER_FRAME = SAMPLE_RATE * FRAME_MS // 1000  # 960 samples = 1920 bytes
 BYTES_PER_FRAME = SAMPLES_PER_FRAME * 2
 
-# F3 SileroVAD parameters
+# Datalogger Host SileroVAD parameters
 VAD_CHUNK_SAMPLES = 512                              # 32 ms @ 16 kHz
 VAD_CHUNK_BYTES = VAD_CHUNK_SAMPLES * 2              # 1024 bytes
 VAD_CHUNK_MS = VAD_CHUNK_SAMPLES * 1000 // SAMPLE_RATE  # 32 ms
@@ -47,8 +47,8 @@ class SileroChunkDetector:
         return float(out.item())
 
 
-class F3VADSegmenter:
-    """Dual-probability Silero VAD segmenter for F3 server streaming."""
+class DataloggerHostVADSegmenter:
+    """Dual-probability Silero VAD segmenter for Datalogger Host server streaming."""
 
     def __init__(
         self,

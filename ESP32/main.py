@@ -193,7 +193,7 @@ async def run_esp32(ws_url: str, device_id: str, enable_mcp: bool = True) -> Non
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="ESP32 Audio Capture & WS Client")
-    parser.add_argument("--url", default="ws://127.0.0.1:8000/f3/v1/")
+    parser.add_argument("--url", default="ws://127.0.0.1:8000/datalogger-host/v1/")
     parser.add_argument("--device-id", default="AA:BB:CC:DD:EE:FF")
     parser.add_argument("--no-mcp", action="store_true", help="Disable Device-Side MCP responder")
     args = parser.parse_args()

@@ -77,7 +77,7 @@ async def get_overview(request: Request) -> dict[str, Any]:
         "started_at": session_registry.server_started_iso,
         "lan_ip": lan_ip,
         "ws_url": ws_url,
-        "ota_url": f"{http_base}/f3/ota/",
+        "ota_url": f"{http_base}/datalogger-host/ota/",
         "active_devices": session_registry.active_count(),
         "devices": session_registry.list_sessions(),
         "llm": get_llm_runtime_status(),

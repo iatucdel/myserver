@@ -44,7 +44,7 @@ def test_dashboard_tracks_live_ws_device_and_executes_mcp_call() -> None:
     app = create_app()
     with TestClient(app) as client:
         with client.websocket_connect(
-            "/f3/v1/", headers={"Device-Id": "AA:11:22:33:44:55"}
+            "/datalogger-host/v1/", headers={"Device-Id": "AA:11:22:33:44:55"}
         ) as ws:
             ws.send_json(
                 {

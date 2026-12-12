@@ -1,10 +1,10 @@
 # Đặc Tả Giao Tiếp MCP Tools cho Server (`myserver` $\leftrightarrow$ ESP32-S3 & STM32)
 
-Tài liệu này mô tả đầy đủ giao thức **MCP (Model Context Protocol - JSON-RPC 2.0)** trên kênh WebSocket `/f3/v1/` của firmware ESP32-S3, tách riêng **Phần 1 (ESP32 Board & Hệ thống)** và **Phần 2 (STM32 Datalogger)** để team server triển khai Function Calling trong `ws_server.py` / `llm.py`.
+Tài liệu này mô tả đầy đủ giao thức **MCP (Model Context Protocol - JSON-RPC 2.0)** trên kênh WebSocket `/datalogger-host/v1/` của firmware ESP32-S3, tách riêng **Phần 1 (ESP32 Board & Hệ thống)** và **Phần 2 (STM32 Datalogger)** để team server triển khai Function Calling trong `ws_server.py` / `llm.py`.
 
 ---
 
-## 0. Giao Thức Vận Chuyển MCP trên WebSocket `/f3/v1/`
+## 0. Giao Thức Vận Chuyển MCP trên WebSocket `/datalogger-host/v1/`
 
 ### 0.1. Bắt tay ban đầu (`hello`)
 Khi mở WebSocket, ESP32 gửi bản tin `hello` có khai báo khả năng MCP:

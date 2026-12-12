@@ -64,7 +64,7 @@ def test_ws_invalid_json_and_ping_keeps_connection_alive() -> None:
     client = TestClient(app)
 
     with client.websocket_connect(
-        "/f3/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
+        "/datalogger-host/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
     ) as ws:
         # 1. Invalid JSON must NOT drop the WebSocket
         ws.send_text("{invalid json")
@@ -112,7 +112,7 @@ def test_ws_barge_in_during_llm_discards_stale_tts() -> None:
         patch("app.ws_server.OpusDecoder.decode_packet", return_value=b"\x01\x00" * 960),
     ):
         with client.websocket_connect(
-            "/f3/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
+            "/datalogger-host/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
         ) as ws:
             ws.send_json({"type": "listen", "state": "start", "mode": "manual"})
             ws.send_bytes(b"\x00\x01\x02\x03")
@@ -145,7 +145,7 @@ def test_ws_text_chat_and_config_toggle() -> None:
 
     with patch("app.ws_server.chat_with_memory", side_effect=fake_chat_with_memory):
         with client.websocket_connect(
-            "/f3/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
+            "/datalogger-host/v1/", headers={"Device-Id": "AA:BB:CC:DD:EE:FF"}
         ) as ws:
             ws.send_json({"type": "config", "tts_enabled": False})
             ws.send_json(

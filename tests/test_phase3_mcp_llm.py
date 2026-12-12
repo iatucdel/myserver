@@ -538,7 +538,7 @@ def test_ws_full_turn_with_mcp_tool_call() -> None:
             patch.object(httpx.AsyncClient, "post", new=fake_gemini_post),
         ):
             with client.websocket_connect(
-                "/f3/v1/", headers={"Device-Id": test_device_id}
+                "/datalogger-host/v1/", headers={"Device-Id": test_device_id}
             ) as ws:
                 ws.send_json(
                     {

@@ -131,7 +131,7 @@ def instrument_server_pipeline():
     reset_stats()
 
     orig_dec = ws_mod.OpusDecoder.decode_packet
-    orig_vad = ws_mod.F3VADSegmenter.process_frame
+    orig_vad = ws_mod.DataloggerHostVADSegmenter.process_frame
     orig_gate = stt_mod.has_human_speech
     orig_groq = stt_mod._upload_wav_to_groq
     orig_pho = stt_mod.transcribe_with_phowhisper_sync
@@ -220,7 +220,7 @@ def instrument_server_pipeline():
             stats["server_tts_stream_ms"] += (time.perf_counter() - t0) * 1000
 
     ws_mod.OpusDecoder.decode_packet = timed_dec
-    ws_mod.F3VADSegmenter.process_frame = timed_vad
+    ws_mod.DataloggerHostVADSegmenter.process_frame = timed_vad
     stt_mod.has_human_speech = timed_gate
     stt_mod._upload_wav_to_groq = timed_groq
     stt_mod.transcribe_with_phowhisper_sync = timed_pho
@@ -235,7 +235,7 @@ def instrument_server_pipeline():
         yield stats, reset_stats
     finally:
         ws_mod.OpusDecoder.decode_packet = orig_dec
-        ws_mod.F3VADSegmenter.process_frame = orig_vad
+        ws_mod.DataloggerHostVADSegmenter.process_frame = orig_vad
         stt_mod.has_human_speech = orig_gate
         stt_mod._upload_wav_to_groq = orig_groq
         stt_mod.transcribe_with_phowhisper_sync = orig_pho
@@ -552,7 +552,7 @@ async def run_benchmark(wav_path: str, runs: int, realtime: bool, json_out: str 
     while not server.started:
         await asyncio.sleep(0.05)
 
-    ws_url = f"ws://127.0.0.1:{port}/f3/v1/"
+    ws_url = f"ws://127.0.0.1:{port}/datalogger-host/v1/"
     http_url = f"http://127.0.0.1:{port}"
     all_runs: list[RunMetrics] = []
 

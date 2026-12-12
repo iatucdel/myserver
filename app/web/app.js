@@ -177,7 +177,7 @@
     const tbody = $("devices-tbody");
     $("devices-count-label").textContent = `${state.devices.length} thiết bị`;
     if (!state.devices.length) {
-      tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">Chưa có ESP32 nào kết nối tới /f3/v1/.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">Chưa có ESP32 nào kết nối tới /datalogger-host/v1/.</td></tr>`;
       return;
     }
     tbody.innerHTML = state.devices

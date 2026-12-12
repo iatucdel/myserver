@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 logger = logging.getLogger(__name__)
-router = APIRouter(tags=["f3-ota"])
+router = APIRouter(tags=["datalogger-host-ota"])
 
 DEFAULT_TIMEZONE_OFFSET_MINUTES = 420  # UTC+7 (Vietnam)
 
@@ -39,7 +39,7 @@ def _resolve_ws_url(request: Request) -> str:
         port = host_header.split(":", 1)[1] if ":" in host_header else str(server_port)
         netloc = f"{lan_ip}:{port}"
 
-    return f"{ws_scheme}://{netloc}/f3/v1/"
+    return f"{ws_scheme}://{netloc}/datalogger-host/v1/"
 
 
 def _extract_device_version(request: Request, body: dict[str, Any]) -> str:
@@ -57,7 +57,7 @@ def _extract_device_version(request: Request, body: dict[str, Any]) -> str:
 
 
 def _build_ota_payload(request: Request, device_version: str = "0.0.0") -> dict[str, Any]:
-    """Build F3 OTA JSON response pointing ESP32 to the local WebSocket server."""
+    """Build Datalogger Host OTA JSON response pointing ESP32 to the local WebSocket server."""
     tz_offset = int(os.getenv("TIMEZONE_OFFSET_MINUTES", str(DEFAULT_TIMEZONE_OFFSET_MINUTES)))
     return {
         "server_time": {
@@ -76,8 +76,8 @@ def _build_ota_payload(request: Request, device_version: str = "0.0.0") -> dict[
     }
 
 
-@router.get("/f3/ota/")
-@router.get("/f3/ota")
+@router.get("/datalogger-host/ota/")
+@router.get("/datalogger-host/ota")
 async def ota_get(request: Request) -> dict[str, Any]:
     """Health/info endpoint and GET OTA fallback returning WebSocket bootstrap config."""
     payload = _build_ota_payload(request)
@@ -85,8 +85,8 @@ async def ota_get(request: Request) -> dict[str, Any]:
     return payload
 
 
-@router.post("/f3/ota/")
-@router.post("/f3/ota")
+@router.post("/datalogger-host/ota/")
+@router.post("/datalogger-host/ota")
 async def ota_post(request: Request) -> dict[str, Any]:
     """Handle ESP32 startup OTA check and return local WebSocket connection config."""
     try:
@@ -111,8 +111,8 @@ async def ota_post(request: Request) -> dict[str, Any]:
     return payload
 
 
-@router.options("/f3/ota/")
-@router.options("/f3/ota")
+@router.options("/datalogger-host/ota/")
+@router.options("/datalogger-host/ota")
 async def ota_options() -> Response:
     """Respond to CORS preflight requests."""
     return Response(
