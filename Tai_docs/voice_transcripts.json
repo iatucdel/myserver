@@ -1,0 +1,72 @@
+[
+  {
+    "file": "voice_eval/recordings/rec_001.wav",
+    "filename": "rec_001.wav",
+    "duration_s": 4.47,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 933.2,
+    "label": "general",
+    "text": "Bạn là ai và bạn có thể giúp tôi làm được gì?"
+  },
+  {
+    "file": "voice_eval/recordings/rec_002.wav",
+    "filename": "rec_002.wav",
+    "duration_s": 9.0,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 665.7,
+    "label": "rag_manual",
+    "text": "Tôi đang có một cảm biến analog và tôi cần một chân để kết nối với STM32, hãy chỉ tôi kết nối."
+  },
+  {
+    "file": "voice_eval/recordings/rec_003.wav",
+    "filename": "rec_003.wav",
+    "duration_s": 3.9,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 477.5,
+    "label": "short_control",
+    "text": "Hãy tăng độ sáng màn hình."
+  },
+  {
+    "file": "voice_eval/recordings/rec_004.wav",
+    "filename": "rec_004.wav",
+    "duration_s": 13.36,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 839.2,
+    "label": "mcp_config",
+    "text": "Hãy bật kênh 1 lên để đo nhiệt độ. Scale của kênh này là 100, đơn vị là độ C, và chu kỳ lấy mẫu là 500 ms."
+  },
+  {
+    "file": "voice_eval/recordings/rec_005.wav",
+    "filename": "rec_005.wav",
+    "duration_s": 3.41,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 571.0,
+    "label": "rag_manual",
+    "text": "Nhiệt độ hiện tại là bao nhiêu?"
+  },
+  {
+    "file": "voice_eval/recordings/rec_006.wav",
+    "filename": "rec_006.wav",
+    "duration_s": 4.13,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 837.9,
+    "label": "mcp_config",
+    "text": "Các bạn có thể kiểm tra cấu hình hiện tại của kênh 1."
+  },
+  {
+    "file": "voice_eval/recordings/rec_007.wav",
+    "filename": "rec_007.wav",
+    "duration_s": 9.57,
+    "vad_has_speech": true,
+    "stt_provider": "groq",
+    "stt_latency_ms": 930.6,
+    "label": "general",
+    "text": "Hãy bật kênh 20 để đo độ ẩm. Sở kêu của kênh này là 100. Chú kỳ lấy mẫu là 1 giây."
+  }
+]

@@ -663,7 +663,7 @@ def test_gemini_generation_config_and_rag_gating() -> None:
         with patch("app.llm.rag_store.max_lexical_score", AsyncMock(return_value=0.05)):
             assert await _should_use_rag("Tăng âm lượng lên 80", mcp_client) is False
         # Technical/manual query -> use RAG
-        assert await _should_use_rag("Sơ đồ chân RS485 của ABC2509", mcp_client) is True
+        assert await _should_use_rag("Sơ đồ chân RS485 của Datalogger Zephyr STM32F407", mcp_client) is True
         # Device-control hint overriding accidental lexical hits (e.g. "âm lượng", "loa")
         assert await _should_use_rag("Đặt âm lượng loa lên 80 phần trăm giúp tôi.", mcp_client) is False
         # Hybrid fault/troubleshooting query -> still use RAG
@@ -766,7 +766,7 @@ def test_full_context_static_docs_when_rag_disabled(tmp_path: Path) -> None:
 
     md_dir = tmp_path / "md_files"
     md_dir.mkdir()
-    (md_dir / "manual.md").write_text("# ABC2509\nPin 43 = RS485 A, Pin 44 = RS485 B.", encoding="utf-8")
+    (md_dir / "manual.md").write_text("# Datalogger Zephyr\nPC10 = RS485 TX, PC11 = RS485 RX.", encoding="utf-8")
 
     with (
         patch.object(llm_mod, "DATASHEET_MD_DIR", md_dir),
@@ -777,7 +777,7 @@ def test_full_context_static_docs_when_rag_disabled(tmp_path: Path) -> None:
             patch.object(llm_mod, "FULL_CONTEXT_DOCS_ENABLED", True),
         ):
             prompt_full = llm_mod._build_system_prompt()
-            assert "Pin 43 = RS485 A" in prompt_full
+            assert "PC10 = RS485 TX" in prompt_full
 
         with (
             patch.object(llm_mod, "RAG_ENABLED", False),

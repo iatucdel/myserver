@@ -368,7 +368,7 @@ class RAGStore:
     async def search(
         self,
         query: str,
-        top_k: int = 4,
+        top_k: int = 6,
         min_score: float = 0.25,
     ) -> list[dict[str, Any]]:
         """Retrieve top_k relevant chunks using hybrid dense + lexical similarity."""
@@ -431,7 +431,7 @@ class RAGStore:
     @staticmethod
     def format_context(
         results: list[dict[str, Any]],
-        max_total_chars: int = 3600,
+        max_total_chars: int = 6000,
     ) -> str:
         """Format retrieved chunks concisely for LLM prompt grounding."""
         blocks: list[str] = []
@@ -482,7 +482,7 @@ async def reindex_rag() -> dict[str, Any]:
 @router.get("/search")
 async def search_rag(
     q: str = Query(..., min_length=1),
-    top_k: int = Query(default=4, ge=1, le=10),
+    top_k: int = Query(default=6, ge=1, le=10),
 ) -> dict[str, Any]:
     """Query the RAG index and return matching document excerpts."""
     try:
@@ -496,7 +496,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Build or query the myserver Hybrid RAG store")
     parser.add_argument("--reindex", action="store_true", help="Force rebuild index from datasheet/md_files/")
     parser.add_argument("--query", default="", help="Optional test query to retrieve top chunks")
-    parser.add_argument("--top-k", type=int, default=4, help="Number of chunks to return")
+    parser.add_argument("--top-k", type=int, default=6, help="Number of chunks to return")
     args = parser.parse_args()
 
     async def _run() -> None:

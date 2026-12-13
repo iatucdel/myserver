@@ -1,6 +1,6 @@
 (() => {
   const TAB_TITLES = {
-    overview: ["Tổng quan & Giám sát Cảm biến", "Giám sát ESP32-S3, STM32 Datalogger ABC2509 và trợ lý giọng nói AI"],
+    overview: ["Tổng quan & Giám sát Cảm biến", "Giám sát ESP32-S3, STM32F407 Datalogger (Zephyr) và trợ lý giọng nói AI"],
     devices: ["Thiết bị ESP32 & MCP Tools", "Danh sách kết nối WebSocket trực tiếp và thực thi MCP JSON-RPC 2.0"],
     chat: ["AI Chat & Lịch sử hội thoại", "Trò chuyện trực tiếp qua Web UI hoặc xem lại hội thoại các thiết bị"],
     docs: ["Quản lý Tài liệu & Hybrid RAG", "Tải lên datasheet, xem trước Markdown và cấu hình tìm kiếm"],

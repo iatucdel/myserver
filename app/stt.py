@@ -10,7 +10,7 @@ load_dotenv()
 
 DEFAULT_PHOWHISPER_MODEL = "mad1999/pho-whisper-tiny-ct2"
 DEFAULT_STT_PROMPT = (
-    "Datalogger ABC2509, STM32, ESP32, RS485, Modbus, nhiệt độ, độ ẩm, "
+    "Datalogger Zephyr, BKIT, STM32F407, STM32, ESP32, RS485, Modbus, nhiệt độ, độ ẩm, "
     "âm lượng, độ sáng, tắt tiếng, chế độ ngủ, Wi-Fi, cảm biến, kiểm tra lỗi, khởi động lại."
 )
 _stt_http_client: httpx.AsyncClient | None = None

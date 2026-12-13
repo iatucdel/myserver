@@ -33,7 +33,7 @@ async def run_esp32(ws_url: str, device_id: str, enable_mcp: bool = True) -> Non
     drain_task: asyncio.Task | None = None
 
     def print_idle_prompt() -> None:
-        print("[ESP32] Nhấn Enter để NGHE | 's' xem trạng thái | 'f' bật/tắt lỗi STM32 | 'q' thoát...")
+        print("[ESP32] Nhấn Enter để NGHE | 's' trạng thái | 'f' lỗi STM32 | 'a'/'r' duyệt/từ chối 0x13 | 'q' thoát...")
 
     def stop_speaker_sync() -> None:
         nonlocal tts_active, drain_task
@@ -144,6 +144,12 @@ async def run_esp32(ws_url: str, device_id: str, enable_mcp: bool = True) -> Non
                 fault_active, recovery_payload = mcp_sim.toggle_simulated_fault()
                 if fault_active and enable_mcp and recovery_payload:
                     await client.send_mcp_payload(recovery_payload)
+                print_idle_prompt()
+                continue
+            if mode == DeviceMode.IDLE and cmd in ("a", "r"):
+                proposal_payload = mcp_sim.resolve_pending_proposal(accepted=(cmd == "a"))
+                if proposal_payload and enable_mcp:
+                    await client.send_mcp_payload(proposal_payload)
                 print_idle_prompt()
                 continue
             enter_event.set()

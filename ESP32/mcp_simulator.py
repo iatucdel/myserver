@@ -74,7 +74,7 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "stm32_read_sensors",
-        "description": "Read real-time temperature, humidity, power supply, and industrial analog/RS485 sensor channels from STM32 Datalogger ABC2509",
+        "description": "Read real-time temperature, humidity, power supply, and industrial analog/RS485 sensor channels from STM32F407 Datalogger (Zephyr)",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -176,7 +176,7 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
 
 @dataclass
 class ESP32MCPSimulator:
-    """Simulated ESP32-S3 + STM32 Datalogger ABC2509 state and MCP JSON-RPC responder."""
+    """Simulated ESP32-S3 + STM32F407 Datalogger (Zephyr) state and MCP JSON-RPC responder."""
 
     log: Callable[[str], None] = print
     started_at: float = field(default_factory=time.monotonic)
@@ -193,7 +193,7 @@ class ESP32MCPSimulator:
             "wifi_ssid": "DATALOGGER_LAB",
             "wifi_rssi": -54,
             "wifi_reconfig_pending": False,
-            # STM32 Datalogger ABC2509
+            # STM32F407 Datalogger (Zephyr)
             "temp_c": 28.4,
             "humidity_pct": 62.5,
             "supply_voltage_v": 24.1,
@@ -256,12 +256,38 @@ class ESP32MCPSimulator:
             {
                 "code": "E04_RS485_TIMEOUT",
                 "severity": "warning",
-                "detail": "Không nhận được phản hồi RS485 trên chân 43/44",
+                "detail": "Không nhận được phản hồi RS485 trên USART3 (PC10/PC11)",
             }
         ]
         self.state["rs485_ok"] = False
         self.log("[ESP32 STATE] Đã chèn lỗi giả lập STM32: E04_RS485_TIMEOUT")
         return True, {"stm32_recovery": "STM32 UART/RS485 timeout, đang phục hồi kết nối"}
+
+    def resolve_pending_proposal(self, accepted: bool) -> dict[str, Any] | None:
+        """Simulate ENTER (accepted=True) or BACK (accepted=False) for pending 0x13 proposal."""
+        proposal = self.state.get("last_proposal")
+        if not isinstance(proposal, dict) or proposal.get("status") != "PENDING":
+            self.log("[ESP32 STATE] Không có proposal 0x13 nào đang chờ xác nhận.")
+            return None
+        ch_id = int(proposal["channel_id"])
+        seq_id = int(self.state.get("config_version", 1)) + 20
+        if accepted:
+            self.state["channels_config"][ch_id] = proposal["config"]
+            self.state["config_version"] += 1
+            proposal["status"] = "ACCEPTED"
+            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal ACCEPTED (0x93)")
+        else:
+            proposal["status"] = "REJECTED"
+            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal REJECTED (0x93)")
+        return {
+            "stm32_proposal_result": {
+                "channel_id": ch_id,
+                "sequence_id": seq_id,
+                "accepted": accepted,
+                "status_code": 0 if accepted else 1,
+                "message": "ACCEPTED" if accepted else "REJECTED",
+            }
+        }
 
     def _sample_live_sensors(self) -> dict[str, Any]:
         """Apply slight realistic drift to simulated STM32 telemetry on each read."""

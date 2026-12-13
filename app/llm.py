@@ -350,7 +350,9 @@ _RAG_HINT_TERMS = (
     "chân",
     "rs485",
     "modbus",
-    "abc2509",
+    "zephyr",
+    "bkit",
+    "stm32f407",
     "datalogger",
     "mã lỗi",
     "lỗi",
@@ -360,6 +362,22 @@ _RAG_HINT_TERMS = (
     "uart",
     "spi",
     "i2c",
+    "fsmc",
+    "lcd",
+    "bàn phím",
+    "keypad",
+    "74hc165",
+    "fsm",
+    "menu",
+    "mã pin",
+    "lockout",
+    "flash",
+    "sector",
+    "nvs",
+    "hiệu chuẩn",
+    "calib",
+    "ngưỡng",
+    "chống dội",
     "baud",
     "thanh ghi",
     "register",
@@ -769,7 +787,7 @@ async def ask_llm(
     llm_message = message
     if use_rag and RAG_ENABLED and await _should_use_rag(message, mcp_client):
         try:
-            results = await rag_store.search(message, top_k=4)
+            results = await rag_store.search(message, top_k=6)
             if results:
                 context = rag_store.format_context(results)
                 llm_message = (

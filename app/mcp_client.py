@@ -34,11 +34,14 @@ def _sanitize_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
         return {}
 
     cleaned: dict[str, Any] = {}
+    enum_values: list[Any] | None = None
     for key, value in schema.items():
         if key not in _GEMINI_ALLOWED_SCHEMA_KEYS:
             continue
 
-        if key == "type":
+        if key == "enum" and isinstance(value, list):
+            enum_values = value
+        elif key == "type":
             if isinstance(value, list):
                 non_null = [v for v in value if v != "null"]
                 if non_null:
@@ -59,6 +62,14 @@ def _sanitize_schema_for_gemini(schema: dict[str, Any]) -> dict[str, Any]:
             cleaned["required"] = [str(item) for item in value]
         else:
             cleaned[key] = value
+
+    if enum_values:
+        if cleaned.get("type") in (None, "string") and all(isinstance(v, str) for v in enum_values):
+            cleaned["enum"] = list(enum_values)
+        else:
+            allowed_note = f"(allowed: {', '.join(str(v) for v in enum_values)})"
+            existing_desc = str(cleaned.get("description") or "").strip()
+            cleaned["description"] = f"{existing_desc} {allowed_note}".strip()
 
     if "required" in cleaned:
         props = cleaned.get("properties")

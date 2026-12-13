@@ -17,6 +17,7 @@ import app.tts as tts_mod
 import app.ws_server as ws_mod
 from app.main import create_app
 from app.opus_codec import resample_pcm16
+from ESP32.mcp_simulator import ESP32MCPSimulator
 from ESP32.ws_client import ESP32WSClient
 
 
@@ -260,6 +261,8 @@ async def benchmark_single_run(
 ) -> RunMetrics:
     reset_stats()
     client = ESP32WSClient(ws_url=ws_url, device_id=f"BENCH:RUN:{run_idx:02d}")
+    mcp_sim = ESP32MCPSimulator(log=lambda _: None)
+    loop = asyncio.get_running_loop()
     session_id = None
 
     client_encode_ms = 0.0
@@ -338,6 +341,12 @@ async def benchmark_single_run(
             elif st == "stop":
                 timestamps["tts_stop"] = now
                 turn_done.set()
+        elif mtype == "mcp":
+            payload = msg.get("payload")
+            if isinstance(payload, dict):
+                resp_payload = mcp_sim.handle_request(payload)
+                if resp_payload is not None:
+                    loop.create_task(client.send_mcp_payload(resp_payload))
         elif mtype == "error":
             error_msg = msg.get("message", "Unknown server error")
             timestamps["tts_stop"] = now

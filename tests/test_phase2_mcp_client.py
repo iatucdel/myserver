@@ -392,3 +392,25 @@ def test_mcp_proposal_result_push_and_long_timeout() -> None:
 
     asyncio.run(_run())
 
+
+def test_gemini_schema_sanitization_strips_integer_enum() -> None:
+    from app.mcp_client import MCPTool
+
+    tool = MCPTool(
+        original_name="stm32_config_channel",
+        sanitized_name="stm32_config_channel",
+        description="Configure channel",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "apply_mode": {"type": "string", "enum": ["proposal", "direct"]},
+                "modbus_fc": {"type": "integer", "enum": [3, 4]},
+            },
+        },
+    )
+    decl = tool.to_gemini_declaration()
+    props = decl["parameters"]["properties"]
+    assert props["apply_mode"]["enum"] == ["proposal", "direct"]
+    assert "enum" not in props["modbus_fc"]
+    assert "3, 4" in props["modbus_fc"]["description"]
+
