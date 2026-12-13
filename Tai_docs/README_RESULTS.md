@@ -7,6 +7,8 @@ Thư mục `Tai_docs/` chứa toàn bộ số liệu thực nghiệm định lư
 | Tên tệp | Nhóm | Nội dung chính |
 |---|---|---|
 | `pytest_report.txt` | Nhóm 1 | Báo cáo kiểm thử tự động 4 pha (**36 passed**, kèm Top 10 test case chậm nhất `--durations=10`). |
+| `group2_latency_report.md` | Nhóm 2 | Bảng phân rã độ trễ đường ống giọng nói (VAD, STT, LLM, Piper TTS, TTFA) trên 3 file thu âm thật. |
+| `bench_q1_sensor.json`, `bench_q2_manual.json`, `bench_q3_config.json` | Nhóm 2 | Dữ liệu thô 3 lượt chạy `benchmark.py` cho `rec_005.wav`, `rec_002.wav`, `rec_004.wav`. |
 | `group3_rag_eval.json` | Nhóm 3 | Dữ liệu thô đầy đủ của 15 câu hỏi kỹ thuật (`T01..T15`) + 4 câu cổng lọc (`G01..G04`), độ trễ tìm kiếm & `S_hybrid`. |
 | `group3_rag_report.md` | Nhóm 3 | Bảng tổng hợp so sánh **Full-Context vs Hybrid RAG** và hiệu quả cổng lọc `_should_use_rag()`. |
 | `group4_guardrail_eval.json` | Nhóm 4 | Dữ liệu thực nghiệm chi tiết 5 phần (Part A..E): Unit Guardrail, Live LLM + WS MCP, `0x13 → 0x93`, Barge-in, Cooldown 429. |
@@ -24,6 +26,11 @@ Thư mục `Tai_docs/` chứa toàn bộ số liệu thực nghiệm định lư
 
 ### Nhóm 1 — Kiểm thử tự động chức năng & an toàn 4 pha (`pytest`)
 - **Kết quả**: **36/36 test cases PASSED (100%)** (bao gồm cả test mới kiểm chứng loại bỏ `enum` số nguyên khi chuyển schema sang Gemini REST API).
+
+### Nhóm 2 — Phân rã độ trễ đường ống giọng nói (`benchmark.py`, 3 lượt/kịch bản)
+- **`q1_sensor` (`rec_005.wav`, 3.41s — đọc cảm biến MCP)**: VAD tail `427 ms` → STT `739 ms` → LLM `2,291 ms` → TTS `378 ms` → **TTFA TB `3.837s`** (`2.895s .. 5.260s`).
+- **`q2_manual` (`rec_002.wav`, 9.00s — tra cứu tài liệu)**: VAD tail `189 ms` → STT `1,100 ms` → LLM `2,261 ms` → **TTFA TB `5.999s`** (`2.991s .. 9.531s`, phát câu đầu ngay trong khi vẫn tổng hợp các câu sau).
+- **`q3_config` (`rec_004.wav`, 13.36s — cấu hình CH1 `0x13`)**: VAD tail `552 ms` → STT `1,244 ms` → LLM `2,434 ms` → **TTFA TB `7.365s`** (`4.974s .. 10.870s`).
 
 ### Nhóm 3 — Truy xuất tri thức (`Datalogger_zephyr-`: 46 chunks từ `AI_CHANNEL_CONFIG_GUIDE.md` & `DATALOGGER_ZEPHYR_MANUAL.md`, `top_k=6`, `max_total_chars=6000`)
 - **Độ chính xác (`T01..T15`)**:
