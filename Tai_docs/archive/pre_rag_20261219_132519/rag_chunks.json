@@ -1,0 +1,244 @@
+{
+  "files": {
+    "AI_CHANNEL_CONFIG_GUIDE.md": {
+      "size": 14651,
+      "mtime": 1796717434024488000
+    },
+    "DATALOGGER_ZEPHYR_MANUAL.md": {
+      "size": 20037,
+      "mtime": 1797168714307568600
+    }
+  },
+  "chunks": [
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT)",
+      "text": "> **Đối tượng đọc**: AI agent & kỹ sư tích hợp trên `myserver`.\n> **Mục tiêu**: Từ **datasheet cảm biến** + **tài liệu này** $\\Rightarrow$ xác định đúng kênh phần cứng, mode, hệ số hiệu chuẩn và ngưỡng cảnh báo để gọi **MCP tools** (`stm32_config_channel`, `stm32_get_channel_config`, `stm32_control_datalogger`, `stm32_read_sensors`, `stm32_set_pin`).\n> **Đóng gói giao thức UART**: Firmware **ESP32-S3** thực hiện tự động việc đóng gói cấu trúc `ChannelConfig_t` (32 byte), tính **CRC16-Modbus** và đóng khung UART (`AA 55 ... 0D`) xuống STM32. **AI tuyệt đối không tự ghép frame hex hay tự tính CRC16 bằng chữ.**\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 0. Quy trình chuẩn cho AI (đọc trước tiên)",
+      "text": "```text\n[1] Đọc datasheet cảm biến  →  xác định: loại tín hiệu (analog V / digital / pulse / Modbus RTU), dải đo, công thức chuyển đổi\n[2] Chọn channel_id phù hợp (Bảng §4)  →  kiểm tra mode hỗ trợ + có driver + xung đột chân (CH7/CH8) + cấm CH18\n[3] Chọn interface_mode, metric_type, unit_type, calib_type (Bảng §3)\n[4] Tính tham số calib (§5): ADC → scale_a / offset_b ;  RS485 → slave_id / function_code / register_addr / scale_factor...\n[5] Chọn ngưỡng alarm (§6) và lưu ý quy tắc alarm_low = 0.0\n[6] Gọi MCP tool `stm32_config_channel`:\n    - Mặc định `apply_mode=\"proposal\"` (0x13: hiện popup trên màn hình STM32 chờ người dùng bấm ENTER/BACK, tối đa 60s)\n    - Chỉ dùng `apply_mode=\"direct\"` (0x10) khi người dùng yêu cầu áp dụng trực tiếp\n[7] Kiểm tra kết quả tool:\n    - Nếu `pending_confirmation=true` / `applied=false`: thông báo người dùng bấm xác nhận trên trạm STM32 (không khẳng định đã áp dụng xong)\n    - Sau khi xác nhận hoặc dùng `direct`: kiểm chứng lại bằng `stm32_get_channel_config` và `stm32_control_datalogger(action=\"read_channel\", param_int=channel_id)`\n[8] Nếu dùng `apply_mode=\"direct\"` với `flush_nvs=false`: gọi `stm32_control_datalogger(action=\"flush_config_nvs\")` để "
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 0. Quy trình chuẩn cho AI (đọc trước tiên)",
+      "text": "ghi Flash ngay\n```"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 0. Quy trình chuẩn cho AI (đọc trước tiên)",
+      "text": "**Quy tắc an toàn cho AI**\n- Nếu datasheet **không đủ** để xác định hệ số (ví dụ không biết hệ số khuếch đại op-amp trên bo) $\\Rightarrow$ **hỏi người dùng**, không bịa.\n- Mặc định dùng `apply_mode=\"proposal\"` (có người duyệt trên trạm STM32). Chỉ dùng `apply_mode=\"direct\"` khi người dùng yêu cầu tường minh.\n- Không bao giờ bật, tắt hay cấu hình **CH18** (đó là đường UART tới chính ESP32).\n- Nếu phiên kết nối chưa có tool `stm32_config_channel` trong danh sách MCP tools $\\Rightarrow$ báo rõ firmware ESP32 hiện tại chưa hỗ trợ, tuyệt đối không gọi nhầm `set_logging` hay in chuỗi hex giả lập.\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh",
+      "text": "*(Truyền qua MCP tool `stm32_config_channel` dưới dạng JSON tham số bậc cao; ESP32 tự chuyển đổi sang byte `ChannelConfig_t`.)*"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.3. `interface_mode`",
+      "text": "| Giá trị | Tên | Driver hiện có? |\n|---:|---|:---:|\n| 0 | `disabled` (`DISABLED`) | — |\n| 1 | `adc` (`ADC_SINGLE`) | ✅ |\n| 2 | `digital_in` (`DIGITAL_IN`) | ✅ |\n| 3 | `pulse_counter` (`PULSE_COUNTER`) | ⚠️ dùng chung driver DIN — hiện chỉ đọc mức logic 0/1, **chưa đếm xung** |\n| 4 | `out_control` (`OUT_CONTROL`) | ✅ |\n| 5 | I2C | ❌ (bật $\\Rightarrow$ NACK `0x11`) |\n| 6 | `rs485` (`RS485`, Modbus RTU master) | ✅ |\n| 7 | RS232 | ❌ |\n| 8 | UART | ❌ |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.4. `metric_type`",
+      "text": "`0` NONE · `1` TEMPERATURE (`temperature`) · `2` HUMIDITY (`humidity`) · `3` CURRENT_4_20MA · `4` VOLTAGE (`voltage`) · `5` PH · `6` SOIL_MOISTURE · `7` PRESSURE · `8` PULSE_COUNT · `9` DIGITAL_STATE"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.5. `unit_type`",
+      "text": "`0` °C · `1` %RH · `2` mA · `3` V · `4` pH · `5` Bar · `6` ppm · `7` RAW (không đơn vị)\n\n> Không có đơn vị Lux, A, %, kPa… $\\Rightarrow$ dùng đơn vị gần nhất hoặc `7` RAW và ghi chú cho người dùng."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.6. `calib_type`",
+      "text": "| Giá trị | Ý nghĩa | Áp dụng |\n|---:|---|---|\n| 0 | NONE — giá trị = raw driver | DIN, DOUT, hoặc ADC muốn xem Volt thô |\n| 1 | LINEAR — `value = scale_a × raw + offset_b` | ADC |\n| 2 | MODBUS_RTU — giá trị đã nhân `scale_factor` trong driver | **Bắt buộc** cho RS485 |\n\n> ⚠️ RS485 mà đặt `calib_type = 1` $\\Rightarrow$ firmware diễn giải sai khối union calib $\\Rightarrow$ giá trị rác."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.7. `data_type` (Modbus)",
+      "text": "`0` INT16 · `1` UINT16 · `2` FLOAT32 · `3` INT32 · `4` UINT32"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 3. Tham số & Bảng mã cấu hình kênh > 3.8. `byte_swap_mode` (Modbus) — thứ tự byte nhận trên dây A B C D",
+      "text": "| Giá trị | Tên | 32-bit được ghép thành |\n|---:|---|---|\n| 0 | ABCD | Big-endian chuẩn Modbus |\n| 1 | CDAB | Word swap (nhiều PLC/đồng hồ điện) |\n| 2 | BADC | Byte swap |\n| 3 | DCBA | Little-endian toàn phần |\n\nVới `reg_count = 1`: mode 2/3 đảo 2 byte, mode 0/1 giữ nguyên.\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "`raw` = giá trị driver trả về **trước** khi áp calib."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "| CH | Chân | Mode hợp lệ | Phần cứng trên bo | `raw` driver trả về |\n|---:|---|---|---|---|\n| 1 | PC2 (ADC1_IN12) | 0, 1 | LM35 (10 mV/°C), nối trực tiếp | Volt tại chân, 0..3.3 |\n| 2 | PC0 (ADC1_IN10) | 0, 1 | LDR GL5528 + LM358 đệm (U23A) | Volt |\n| 3 | PB0 (ADC1_IN8) | 0, 1 | Cầu phân áp 15k/1.5k + LM358 (U1A) | Volt |\n| 4 | PB1 (ADC1_IN9) | 0, 1 | ACS712-5B + LM358 (U1B) | Volt |\n| 5 | PC1 (ADC1_IN11) | 0, 1 | Biến trở VR1 10k + LM358 đệm (U23B) | Volt |\n| 6 | PA4 (ADC1_IN4) | 0, 1 | Header P11 pin 3 — **cổng trống cho cảm biến ngoài** | Volt |\n| 7 | PA5 (ADC1_IN5) | 0, 1 | Header P11 pin 1 — **xung đột PA5 với CH8** | Volt |\n| 8 | PA5 | 0, 2, 3 | Opto HCPL-0630 X0 — **xung đột PA5 với CH7** | 0.0 / 1.0 |\n| 9 | PA6 | 0, 2, 3 | Opto HCPL-0630 X1 | 0.0 / 1.0 |\n| 10 | PC4 | 0, 2 | Opto EL3H7 X2 | 0.0 / 1.0 |\n| 11 | PC5 | 0, 2 | Opto EL3H7 X3 | 0.0 / 1.0 |\n| 12 | PE5 | 0, 4 | MOSFET open-drain NCE6020AK Y0 + LED10 | trạng thái 0/1 |\n| 13 | PE6 | 0, 4 | MOSFET open-drain NCE6020AK Y1 + LED11 | trạng thái 0/1 |\n| 14 | PF8 | 0, 4 | Buzzer qua 2SC1815 | trạng thái 0/1 |\n| 15 | USART3 PC10/PC11, DE/RE PA15 | 0, 6 | RS485 Modbus RTU master, **9600 8N1 cố định** (app.overlay) | đã nhân `"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "scale_factor` |\n| 16 | USART1 PA9/PA10 | 0, 7 | RS232 DB-9 | ❌ chưa có driver |\n| 17 | I2C2 PB10/PB11 | 0, 5 | Header P10 | ❌ chưa có driver |\n| 18 | USART6 PC6/PC7 | 0, 8 | **Link ESP32 — KHÔNG BẬT** | — |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "**ADC**: 12-bit, Vref = 3.3 V, gain 1 $\\Rightarrow$ độ phân giải $\\approx$ 0.806 mV. Điện áp tại chân **không được vượt 3.3 V**.\n**Chu kỳ lấy mẫu (`sample_interval_ms`)**: $\\ge 50\\text{ ms}$ (50..60000 ms; nhỏ hơn $\\Rightarrow$ firmware ép về 1000 ms).\n\n> ⚠️ **Hệ số mạch op-amp cho CH2–CH5 chưa có trong code.** Nếu cần giá trị vật lý chính xác (ví dụ Volt nguồn thật ở CH3, Ampe ở CH4), AI phải lấy hệ số từ schematic (`STM32F407ZGT6 Development Board.pdf`) hoặc hỏi người dùng; nếu không có $\\Rightarrow$ cấu hình đo Volt thô (`calib_type=1`/`\"auto\"`, `scale_a=\"1.0\"`, `offset_b=\"0.0\"`, `unit_type=\"V\"`).\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode `adc`, calib_type LINEAR)",
+      "text": "Mô hình: `value = scale_a × V_pin + offset_b`, với `V_pin` (Volt) là điện áp tại chân MCU.\n\n**Bước 1** — Lập chuỗi tín hiệu: `Đại lượng vật lý → [Cảm biến] → V_sensor → [mạch bo: phân áp/op-amp, hệ số G, offset Vo] → V_pin`.\n\n**Bước 2** — Viết `V_pin = G × (k × X + c) + Vo`, rồi giải ngược ra `X = scale_a × V_pin + offset_b`:\n- `scale_a = 1 / (G × k)`\n- `offset_b = −(G × c + Vo) / (G × k)`\n\n**Bước 3 (cách 2 điểm, ưu tiên khi datasheet cho dải)** — Lấy 2 điểm (V1, X1), (V2, X2) tại chân MCU:\n- `scale_a = (X2 − X1) / (V2 − V1)`\n- `offset_b = X1 − scale_a × V1`\n\n**Bước 4** — Kiểm tra: dải V_pin phải nằm trong 0..3.3 V. Nếu cảm biến ra 0–5 V/0–10 V mà bo không có phân áp $\\Rightarrow$ **cảnh báo người dùng, không cấu hình**.\n\n**Ví dụ tra nhanh**"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode `adc`, calib_type LINEAR)",
+      "text": "| Cảm biến | Datasheet | Tính | scale_a | offset_b | metric/unit |\n|---|---|---|---:|---:|---|\n| LM35 (CH1) | 10 mV/°C, 0 V @ 0 °C | 1/0.01 | 100.0 | 0.0 | 1 / 0 (°C) |\n| TMP36 (CH6) | 10 mV/°C, 0.5 V @ 0 °C | X = (V−0.5)/0.01 | 100.0 | −50.0 | 1 / 0 (°C) |\n| 4–20 mA qua điện trở shunt 150 Ω (CH6) | V = I × 150 | I(mA) = V/0.150 | 6.6667 | 0.0 | 3 / 2 (mA) |\n| Áp suất 4–20 mA $\\Rightarrow$ 0–10 bar, shunt 150 Ω | 0.6 V → 0 bar, 3.0 V → 10 bar | 2 điểm | 4.1667 | −2.5 | 7 / 5 (Bar) |\n| pH analog 0–3 V $\\Rightarrow$ pH 0–14 | 2 điểm (0,0) (3,14) | | 4.6667 | 0.0 | 5 / 4 (pH) |\n| Độ ẩm đất điện dung (khô 2.8 V = 0 %, ướt 1.2 V = 100 %) | 2 điểm | | −62.5 | 175.0 | 6 / 7 (RAW) |\n| Volt thô (bất kỳ) | — | — | 1.0 | 0.0 | 4 / 3 (V) |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.2. RS485 Modbus RTU (CH15, mode `rs485`, calib_type MODBUS_RTU)",
+      "text": "Ánh xạ từ bảng thanh ghi trong datasheet:\n\n| Datasheet ghi | Điền vào tham số `stm32_config_channel` |\n|---|---|\n| Địa chỉ thiết bị mặc định (Device address) | `modbus_slave_id` |\n| \"Holding register\" / FC 03 | `modbus_fc = 3` |\n| \"Input register\" / FC 04 | `modbus_fc = 4` |\n| Địa chỉ thanh ghi (dạng 0-based, ví dụ `0x0001`) | `modbus_reg_addr` (⚠️ nếu datasheet ghi kiểu `30002`/`40002` $\\Rightarrow$ trừ 30001/40001) |\n| Giá trị 16-bit có dấu (nhiệt độ âm được) | `modbus_reg_count=1, modbus_data_type=0` |\n| Giá trị 16-bit không dấu | `modbus_reg_count=1, modbus_data_type=1` |\n| Float 32-bit | `modbus_reg_count=2, modbus_data_type=2` + `modbus_byte_swap` theo datasheet |\n| \"Giá trị × 10\" / \"đơn vị 0.1\" | `modbus_scale = \"0.1\"` |\n| \"Giá trị × 100\" | `modbus_scale = \"0.01\"` |\n\n**Ràng buộc**: baud **9600 8N1 cố định** $\\Rightarrow$ nếu cảm biến khác baud phải đổi cảm biến về 9600. Mỗi CH15 chỉ đọc **1 giá trị** (1 thanh ghi/1 cặp thanh ghi)."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.2. RS485 Modbus RTU (CH15, mode `rs485`, calib_type MODBUS_RTU)",
+      "text": "Ví dụ cảm biến nhiệt-ẩm XY-MD02 / SHT20 RS485 (thông dụng): slave 1, FC 04, reg `0x0001` = nhiệt độ ×10 (INT16), reg `0x0002` = độ ẩm ×10 $\\Rightarrow$ cấu hình nhiệt độ: `modbus_slave_id=1, modbus_fc=4, modbus_reg_addr=1, modbus_reg_count=1, modbus_data_type=0, modbus_byte_swap=0, modbus_scale=\"0.1\"`. *(Luôn đối chiếu datasheet cụ thể.)*"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.3. Digital In / Pulse (CH8–CH11) và Digital Out (CH12–CH14)",
+      "text": "- `calib_type = 0`, `metric_type = 9` (DIGITAL_STATE), `unit_type = 7` (RAW).\n- Tham số calib để mặc định (`scale_a = \"1.0\"`, `offset_b = \"0.0\"`).\n- DOUT: cấu hình chỉ khai báo kênh; bật/tắt thực tế bằng `stm32_control_datalogger(action=\"set_output\", param_int=<12..14>, param_str=\"on\"/\"off\")`.\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 6. Ngữ nghĩa cảnh báo (alarm)",
+      "text": "Áp dụng trên **giá trị sau calib** (`channel_manager.c`):\n\n- Cảnh báo chỉ hoạt động khi `alarm_high > alarm_low`. Muốn **tắt hoàn toàn** $\\Rightarrow$ `alarm_low = \"0.0\"`, `alarm_high = \"0.0\"`.\n- Vào trạng thái báo động khi `value ≥ alarm_high`, hoặc `value ≤ alarm_low` **với điều kiện `alarm_low ≠ 0`**.\n  $\\Rightarrow$ Không thể đặt ngưỡng dưới đúng bằng `0.0` (dùng `\"0.001\"` hoặc `\"-0.001\"` nếu cần).\n- Giải trừ khi `value < alarm_high − hyst` **và** (`alarm_low == 0` hoặc `value > alarm_low + hyst`).\n- Chống dội thời gian: phải vi phạm liên tục $\\ge$ `alarm_debounce_s` (mặc định 3 s, cấu hình toàn trạm).\n- Khi báo động $\\Rightarrow$ set fault `FAULT_SENSOR_DATA_OUT_OF_BOUNDS` (`0x1004`).\n- Gợi ý chọn `alarm_hysteresis`: 1–2 % dải đo hoặc $\\ge 3\\times$ nhiễu đo.\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 7. Mã lỗi, xác nhận & lưu trữ > 7.2. Mã lỗi (`error_code` / `status_code`)",
+      "text": "| Mã | Ý nghĩa | Hành động AI |\n|---|---|---|\n| `0x05` INVALID_PARAM | `channel_id` ngoài 1..18 hoặc tham số không hợp lệ | Sửa tham số rồi gọi lại tool |\n| `0x10` PIN_CONFLICT | CH7 và CH8 cùng bật (xung đột chân PA5) | Tắt kênh kia trước (`stm32_control_datalogger(action=\"disable_channel\", param_int=...)`) |\n| `0x11` UNSUPPORTED_MODE | Mode không hỗ trợ hoặc chưa có driver | Chọn kênh/mode khác (§4) |\n| `0x13` CHANNEL_NOT_FOUND | Kênh không tồn tại | Kiểm tra `channel_id` |\n| `0x14` STORAGE_FAIL | Ghi Flash lỗi | Báo người dùng |\n| `0x07` HARDWARE_FAILURE | Lỗi khởi tạo HW; với `0x93` = configure thất bại sau khi người dùng chấp nhận | Kiểm tra mode/kênh |\n| `0x15` REJECTED | Người dùng bấm BACK trên STM32 | Không gửi lại tự động |\n| `0x16` TIMEOUT | Người dùng không phản hồi trong 60 s | Hỏi lại người dùng |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 7. Mã lỗi, xác nhận & lưu trữ > 7.3 & 7.4. Cơ chế xác nhận & lưu trữ",
+      "text": "- `apply_mode=\"proposal\"` (`0x13 CONFIG_PROPOSAL`): Gửi đề xuất lên LCD STM32 và chờ người dùng bấm `ENTER`/`BACK` tối đa **60 s**. Không gửi proposal mới khi proposal cũ đang chờ (proposal mới sẽ **ghi đè** proposal cũ). Khi người dùng chấp nhận $\\Rightarrow$ firmware **tự flush** Flash.\n- `apply_mode=\"direct\"` (`0x10 CONFIG_CHANNEL`): Cập nhật RAM ngay; Flash được ghi trễ nếu không flush. Mặc định giữ `flush_nvs=true` để tự gọi `0x17 FLUSH_CONFIG_NVS` ngay sau khi thành công.\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 10. Giới hạn đã biết của firmware (AI phải lưu ý)",
+      "text": "1. `raw_min_mv` / `raw_max_mv` chưa được dùng $\\Rightarrow$ không có phát hiện \"đứt dây / ngoài dải\" theo điện áp.\n2. `PULSE_COUNTER` chưa đếm xung thật (trả 0/1 như DIN).\n3. I2C / RS232 / UART chưa có driver.\n4. Không có đơn vị Lux / A / % / kPa trong `sensor_unit_t`.\n5. `alarm_low = 0.0` bị hiểu là \"tắt ngưỡng dưới\".\n6. Tên kênh (label) **không** truyền được qua `0x10` (firmware giữ `CH_xx`).\n7. RS485 baud cố định 9600; chỉ 1 thiết bị/giá trị trên CH15."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407)",
+      "text": "> **Hệ thống**: Datalogger công nghiệp đa kênh phát triển trên **Zephyr RTOS** cho bo mạch **BKIT STM32F407** (`STM32F407ZGT6`), kết nối với **ESP32-S3 AI Gateway** và máy chủ `myserver`.\n> **Lưu ý cho AI Agent**: Tài liệu này dùng để tra cứu kiến trúc hệ thống, phần cứng, giao diện LCD/bàn phím, cơ chế lưu trữ Flash, máy trạng thái FSM và bảng mã lỗi chuẩn của trạm `Datalogger_zephyr-`. Mọi thao tác đọc/điều khiển/cấu hình thực tế phải thực hiện qua **MCP tools**, tuyệt đối không tự sinh khung truyền hex thủ công.\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 1. Tổng quan Hệ thống & Kiến trúc Phần mềm Zephyr RTOS > 1.1. Chức năng cốt lõi của trạm Datalogger Zephyr",
+      "text": "Trạm **Datalogger Zephyr (BKIT STM32F407)** là thiết bị thu thập dữ liệu, giám sát cảnh báo và điều khiển tại biên công nghiệp với tối đa **18 cổng vật lý (`CH1..CH18`)**:\n- Thu thập đa kênh độc lập: **7 kênh Analog ADC 12-bit** (`CH1..CH7`), **4 kênh Digital Input cách ly Opto** (`CH8..CH11`), **1 kênh RS485 Modbus RTU Master** (`CH15`).\n- Điều khiển ngõ ra số (**3 kênh DOUT** `CH12..CH14`: 2 ngõ MOSFET Open-Drain và 1 còi Buzzer cảnh báo).\n- Hiển thị trực tiếp trên màn hình **TFT LCD giao tiếp FSMC 16-bit** và nhập liệu tại chỗ qua **bàn phím ma trận 16 nút (`74HC165` SPI1)**.\n- Lưu trữ bền vững cấu hình 18 kênh, mã PIN, ngưỡng chống dội và cấu hình Cloud vào **Flash nội Sector 11** bằng thuật toán **Rolling-Slot Wear-Leveling**.\n- Kết nối song công với **ESP32-S3 AI Gateway** qua `USART6` (`CH18`, `115200 bps`) hỗ trợ đồng bộ Telemetry động và phê duyệt cấu hình an toàn **Human-in-the-Loop (`0x13 -> 0x93`)**."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 1. Tổng quan Hệ thống & Kiến trúc Phần mềm Zephyr RTOS > 1.2. Kiến trúc phân lớp mã nguồn (`Datalogger_zephyr-`)",
+      "text": "Phần mềm nhúng trên STM32F407 được thiết kế phân tách 3 tầng rõ ràng:\n- **Tầng Ứng dụng (`src/main.c`, `src/app/app_fsm.c/.h`)**: Khởi tạo hệ thống, điều phối máy trạng thái hữu hạn phân tầng (**12 trạng thái FSM**) với chu kỳ vòng lặp chính **10 ms** (`k_msleep(10)`) và nhấp nháy đèn **Debug LED (`PE4`) mỗi 500 ms**.\n- **Tầng Dịch vụ thuần C99 (`src/services/`)**: Độc lập phần cứng, gồm `channel_manager` (lập lịch lấy mẫu, hiệu chuẩn, kiểm tra cảnh báo, quản lý Flash), `channel_hw_caps` (kiểm tra năng lực phần cứng & xung đột chân), `driver_registry`, `com_protocol` (máy trạng thái giải mã gói tin nhị phân), `fault_manager` (quản lý tối đa 8 lỗi đồng thời), `button_manager` và `keypad_multitap`.\n- **Tầng BSP Zephyr (`src/bsp/`)**: Bao đóng trực tiếp các driver thiết bị của Zephyr RTOS (`ADC1`, `GPIO DIN/DOUT`, `USART3 RS485`, `USART6 ESP32`, `SPI1 74HC165`, `STM32 HAL FSMC LCD`)."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 1. Tổng quan Hệ thống & Kiến trúc Phần mềm Zephyr RTOS > 1.3. Hạ tầng RTOS, Stack & Gỡ lỗi SEGGER RTT (`prj.conf`)",
+      "text": "- **Stack hệ thống**: `CONFIG_MAIN_STACK_SIZE = 4096` byte, `CONFIG_SYSTEM_WORKQUEUE_STACK_SIZE = 4096` byte; sử dụng `CONFIG_RING_BUFFER=y`, `CONFIG_POLL=y` và `CONFIG_UART_INTERRUPT_DRIVEN=y` để nhận byte UART bằng ngắt và đẩy sang luồng chính xử lý an toàn.\n- **Tách biệt hoàn toàn Debug Console qua SEGGER RTT**: Hệ thống đặt `CONFIG_USE_SEGGER_RTT=y`, `CONFIG_LOG_BACKEND_RTT=y` và tắt hẳn UART Console (`CONFIG_UART_CONSOLE=n`) nhằm ngăn log hệ thống gây nhiễu đường truyền `USART6` (ESP32) và `USART3` (RS485).\n- **Lệnh biên dịch & nạp firmware**:\n  - Build: `west build -b stm32f4_disco .`\n  - Flash: `west flash`\n  - Xem log thời gian thực: `./scripts/view_rtt.sh`\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.1. Kết nối UART giữa STM32F407 và ESP32-S3 AI Gateway (`CH18`)",
+      "text": "- **Ngoại vi**: `USART6` ở mức điện áp logic **3.3V** (nối trực tiếp không cần mạch dịch mức).\n- **Sơ đồ chân**:\n  - `PC6` (`USART6_TX` trên STM32) nối sang chân `RX` của ESP32-S3.\n  - `PC7` (`USART6_RX` trên STM32) nối sang chân `TX` của ESP32-S3.\n  - Chung `GND` giữa hai bo mạch.\n- **Thông số truyền**: **115200 bps, 8N1** (`app.overlay`).\n- **Quy tắc bất khả xâm phạm**: `CH18` đại diện cho chính liên kết `USART6` này nên luôn bị khóa ở mức phần mềm lẫn phần cứng; nghiêm cấm bật, tắt hoặc cấu hình lại `CH18`."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.2. Ngoại vi Đo lường & Điều khiển (`CH1` đến `CH17`)",
+      "text": "- **Cụm Analog Input (`ADC1`, 12-bit, `Vref = 3.3V`, độ phân giải `~0.806 mV/LSB`)**:\n  - `CH1` (`PC2` / `ADC1_IN12`): Cảm biến nhiệt độ **LM35** (`10 mV/°C`) nối trực tiếp (`scale_a = 100.0`, `offset_b = 0.0`).\n  - `CH2` (`PC0` / `ADC1_IN10`): Quang trở **LDR GL5528** qua mạch đệm Op-amp LM358 (`U23A`).\n  - `CH3` (`PB0` / `ADC1_IN8`): Giám sát áp nguồn qua cầu phân áp `15k / 1.5k` và Op-amp LM358 (`U1A`).\n  - `CH4` (`PB1` / `ADC1_IN9`): Cảm biến dòng điện Hall **ACS712-5B** qua Op-amp LM358 (`U1B`).\n  - `CH5` (`PC1` / `ADC1_IN11`): Biến trở tinh chỉnh **VR1 10k** qua Op-amp LM358 (`U23B`).\n  - `CH6` (`PA4` / `ADC1_IN4`): Cổng mở rộng **Header P11 (Pin 3)** dành cho cảm biến analog ngoài (ví dụ vòng dòng `4-20 mA` qua trở shunt `150 Ω`).\n  - `CH7` (`PA5` / `ADC1_IN5`): Cổng mở rộng **Header P11 (Pin 1)** — **dùng chung chân vật lý `PA5` với `CH8`**.\n- **Cụm Digital Input cách ly quang (`CH8..CH11`)**:\n  - `CH8` (`PA5`): Opto tốc độ cao **HCPL-0630 (`X0`)** — **xung đột chân `PA5` với `CH7`** (không được bật đồng thời `CH7` và `CH8`, nếu vi phạm trạm trả lỗi `0x10 PIN_CONFLICT`).\n  - `CH9` (`PA6`): Opto tốc độ cao **HCPL-0630 (`X1`)**.\n  - `CH10` (`PC4`), `CH11` (`PC5`): Opto tiêu c"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.2. Ngoại vi Đo lường & Điều khiển (`CH1` đến `CH17`)",
+      "text": "huẩn **EL3H7 (`X2`, `X3`)**.\n- **Cụm Digital Output (`CH12..CH14`)**:\n  - `CH12` (`PE5`): Opto kích MOSFET Open-Drain **NCE6020AK (`Y0`)** kèm đèn báo `LED10`.\n  - `CH13` (`PE6`): Opto kích MOSFET Open-Drain **NCE6020AK (`Y1`)** kèm đèn báo `LED11`.\n  - `CH14` (`PF8`): Transistor **2SC1815** điều khiển còi **Buzzer** tại trạm.\n- **Cụm Truyền thông Công nghiệp & Mở rộng (`CH15..CH17`)**:\n  - `CH15` (`USART3`: `PC10` TX, `PC11` RX, `PA15` DE/RE): **RS485 Modbus RTU Master**, tốc độ cố định **9600 bps, 8N1**.\n  - `CH16` (`USART1`: `PA9`/`PA10` RS232 DB-9) và `CH17` (`I2C2`: `PB10`/`PB11` Header P10): Đã định tuyến chân phần cứng nhưng firmware hiện tại chưa nạp driver (trả `0x11 UNSUPPORTED_MODE` nếu kích hoạt)."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.3. Màn hình TFT LCD (FSMC 16-bit) & Bàn phím Ma trận 16 Nút (`74HC165`)",
+      "text": "- **Màn hình TFT LCD giao tiếp song song FSMC 16-bit**:\n  - Bus dữ liệu `D0..D15`: `PD14`, `PD15`, `PD0`, `PD1`, `PE7..PE15`, `PD8..PD10`.\n  - Chân điều khiển: `PE3` (`FSMC_A19` chọn Thanh ghi/Dữ liệu), `PD4` (`NOE`), `PD5` (`NWE`), `PD7` (`NE1`), `PA8` (`FSMC_BLK` bật/tắt đèn nền LCD), `PC13` (`FSMC_RES` Reset phần cứng LCD).\n- **Bàn phím 16 nút quét qua IC dịch bit `74HC165` trên bus `SPI1`**:\n  - Chân kết nối: `PB3` (`SPI1_SCK`), `PB4` (`SPI1_MISO`), `PB5` (`SPI1_MOSI`), `PD3` (`BTN_LOAD` chốt dữ liệu song song).\n  - Bộ lọc chống rung phím phần mềm: **20 ms** (`BUTTON_DEBOUNCE_TIME_MS = 20`), nhận diện nhấn giữ (**Long Press**) sau **1500 ms** (`BUTTON_LONG_PRESS_TIME_MS = 1500`).\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.1. Cơ chế nhập liệu bàn phím 16 nút (`keypad_multitap`)",
+      "text": "Bàn phím 4x4 gồm 10 phím số (`0..9`), phím `*`, phím `#` và 4 phím điều hướng chức năng (`UP`, `DOWN`, `BACK`, `ENTER`). Bộ giải mã tự động chuyển đổi giữa **4 chế độ** theo ngữ cảnh màn hình:\n1. **`KEYPAD_MODE_NAV` (Điều hướng)**: Dùng `UP`/`DOWN` di chuyển con trỏ, `ENTER` chọn mục, `BACK` quay lui; các phím `1..9` hoạt động như phím tắt chọn nhanh.\n2. **`KEYPAD_MODE_NUMERIC` (Nhập số thực/nguyên tức thời)**: Bấm phím số nhận ngay không trễ; phím `*` dùng để nhập dấu chấm thập phân (`.`), phím `#` đổi dấu âm/dương (`+/-`), phím `BACK` xóa lùi từng ký tự (Backspace), bộ đệm tối đa **64 ký tự**.\n3. **`KEYPAD_MODE_TEXT_LOWER` & `KEYPAD_MODE_TEXT_UPPER` (Nhập chuỗi kiểu T9 Multi-tap)**: Dùng khi nhập địa chỉ IP/Host của Cloud Broker; tự động chốt ký tự sau **700 ms** (`KEYPAD_DEFAULT_COMMIT_TIMEOUT_MS = 700`)."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.2. Máy trạng thái giao diện 12 trạng thái (`app_fsm`)",
+      "text": "Trạm vận hành theo mô hình **Hierarchical FSM** gồm 12 trạng thái:\n1. **`FSM_STATE_INIT`**: Hiển thị màn hình khởi động (Boot Logo) trong **5 giây** (`5000 ms`).\n2. **`FSM_STATE_HOME_DASHBOARD`**: Màn hình chính giám sát thông số đo các kênh theo trang, hiển thị trạng thái ghi log (`REC`/`STOP`) và kết nối AI. Khi có lỗi hệ thống, thanh cảnh báo nhấp nháy luân phiên mỗi **2 giây** (`2000 ms`).\n3. **`FSM_STATE_AUTH_LOGIN`**: Màn hình yêu cầu nhập **mã PIN (4–6 chữ số)** trước khi vào Menu cài đặt.\n4. **`FSM_STATE_MAIN_MENU`**: Menu chính gồm **7 phân hệ**:\n   - `1. CHANNEL CONFIG` (Cấu hình kích hoạt, chế độ, đại lượng, đơn vị, `Scale A`, `Offset B`, chu kỳ lấy mẫu `ms`)\n   - `2. CLOUD & UPLINK` (Giao thức `MQTT`/`HTTP`/`WEBSOCKET`, `Broker Host/IP`, `Port`, chu kỳ gửi `s`)\n   - `3. LOGGING & STORAGE` (Bật/tắt ghi log `REC/STOP`, chu kỳ ghi log `ms`)\n   - `4. COMMUNICATION` (Baudrate RS485 Modbus, Baudrate UART ESP32)\n   - `5. ALARM & THRESHOLD` (Chọn kênh, `Alarm High`, `Alarm Low`, `Hysteresis`, thời gian chống dội `s`, cảnh báo đứt vòng `4-20mA`)\n   - `6. SYSTEM & RTC` (Đổi mã PIN hệ thống, thời gian tắt đèn màn hình, khởi động lại MCU)\n   - `7. DIAGNOSTIC & I/O` (Xem danh sách l"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.2. Máy trạng thái giao diện 12 trạng thái (`app_fsm`)",
+      "text": "ỗi & chẩn đoán giá trị thô / sau hiệu chuẩn)\n5. **`FSM_STATE_SUBMENU_LIST`**, **`FSM_STATE_EDIT_ENUM`**, **`FSM_STATE_EDIT_NUMERIC`**: Duyệt danh sách con và biên tập tham số.\n6. **`FSM_STATE_SAVE_CONFIRM`**: Hộp thoại xác nhận lưu thay đổi xuống Flash (`Save changes? [YES/NO]`).\n7. **`FSM_STATE_ALARM_POPUP`**: Popup cảnh báo khẩn cấp đè lên màn hình khi phát sinh lỗi nghiêm trọng; bấm phím xác nhận sẽ tạm hoãn (**Snooze**) popup trong **60 giây** (`60000 ms`).\n8. **`FSM_STATE_AI_PROPOSAL`**: Popup màu vàng-xanh **`\"AI CONFIG PROPOSAL\"`** bật lên ngay khi nhận lệnh đề xuất cấu hình `0x13` từ trợ lý AI (tự đánh thức màn hình nếu đang ở chế độ ngủ). Người vận hành bấm **`ENTER`** để chấp nhận (lưu Flash & gửi `0x93 ACCEPTED`) hoặc bấm **`BACK`** để từ chối (gửi `0x93 REJECTED`, mã `0x15`). Quá **60 giây** không thao tác, trạm tự hủy đề xuất và trả mã `0x16 TIMEOUT`.\n9. **`FSM_STATE_DIAGNOSTICS_LIVE`**: Hiển thị danh sách lỗi đang hoạt động (tự động mở khi AI gọi `stm32_get_faults` và tự thoát về màn hình cũ sau **30 giây**).\n10. **`FSM_STATE_SCREENSAVER_SLEEP`**: Tự động tắt đèn nền LCD (`PA8`) để tiết kiệm điện sau thời gian không thao tác (tùy chọn: **1 phút**, **5 phút** mặc định,"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.2. Máy trạng thái giao diện 12 trạng thái (`app_fsm`)",
+      "text": " **10 phút**, hoặc **Luôn sáng**). Bấm phím bất kỳ để đánh thức màn hình."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.3. Chính sách bảo mật Mã PIN & Chống dò mật khẩu (Anti-Brute-Force)",
+      "text": "- **Mã PIN mặc định xuất xưởng**: `\"1234\"` (độ dài hợp lệ từ **4 đến 6 chữ số** `'0'..'9'`).\n- **Khóa bàn phím chống Brute-force**: Tại màn hình `FSM_STATE_AUTH_LOGIN`, nếu nhập sai mã PIN **3 lần liên tiếp**, trạm lập tức khóa cứng bàn phím trong **30 giây** và hiển thị cảnh báo `\"KHOA 30S: SAI 3 LAN!\"`.\n- **Đổi mã PIN từ xa qua AI/MCP (`stm32_set_pin` / `0x20`)**: Bắt buộc cung cấp đúng `current_pin` hiện tại và `new_pin` dài 4–6 chữ số. Nếu sai PIN cũ trạm trả `0x17 COMM_ERR_AUTH_FAIL`; nếu sai định dạng trả `0x18 COMM_ERR_INVALID_PIN_FORMAT`.\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 4. Kiến trúc Lưu trữ Flash Nội Sector 11 (Rolling-Slot Wear-Leveling) > 4.1. Phân vùng Flash & Thuật toán ghi tịnh tiến không cần xóa Sector",
+      "text": "- Trạm sử dụng **Sector 11** của Flash nội STM32F407 tại địa chỉ cơ sở **`0x000e0000`**, dung lượng **128 KB (`131072` byte)**.\n- Phân vùng 128 KB được chia thành **128 ô cố định**, mỗi ô rộng **`1024` byte (`FLASH_SLOT_SIZE = 1024`)**.\n- Mỗi lần lưu cấu hình mới, `channel_manager` tăng `config_version` lên 1 và **ghi nối tiếp (append) vào slot 1024 byte trống kế tiếp** mà không cần xóa cả Sector 128 KB. Chỉ khi ghi hết cả 128 slot, firmware mới thực hiện xóa Sector một lần để quay vòng về slot 0 — giúp giảm hao mòn Flash tới 128 lần và tránh treo CPU khi đang lấy mẫu."
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 4. Kiến trúc Lưu trữ Flash Nội Sector 11 (Rolling-Slot Wear-Leveling) > 4.2. Cấu trúc bản ghi `flash_config_record_t` (640 byte) & Toàn vẹn CRC32",
+      "text": "Mỗi bản ghi lưu trong slot 1024 byte có kích thước chuẩn **640 byte** (chia hết cho 8), gồm:\n1. **`config_table_header_t` (12 byte)**: `magic_number = 0x55AA2001`, `config_version` (số nguyên 32-bit tăng dần), và `crc32` chuẩn IEEE 802.3 (đa thức `0xEDB88320`).\n2. **`channels[18]` (`18 × 32 = 576` byte)**: Mảng cấu hình đầy đủ của 18 kênh vật lý.\n3. **`system_pin[8]` (8 byte)**: Chuỗi mã PIN bảo vệ menu.\n4. **`cloud_config_t` (40 byte)**: Cấu hình giao thức, host, port và chu kỳ đẩy dữ liệu Cloud.\n5. **`alarm_debounce_s` (2 byte)** và **`screensaver_timeout_s` (2 byte)**.\n\nKhi khởi động, STM32 quét toàn bộ 128 slot, kiểm tra `magic_number` cùng `crc32` để khôi phục bản ghi hợp lệ có `config_version` cao nhất. Nếu Flash trắng hoặc hỏng hoàn toàn, trạm tự nạp cấu hình mặc định an toàn.\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 5. Bảng Mã Lỗi Hệ thống (`fault_codes.h`) & Chẩn đoán Khắc phục",
+      "text": "Bộ `fault_manager` theo dõi đồng thời tối đa **8 mã lỗi đang hoạt động (`FAULT_MAX_ACTIVE_LIST = 8`)**, phân thành 4 nhóm chuẩn hóa 16-bit:"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 5. Bảng Mã Lỗi Hệ thống (`fault_codes.h`) & Chẩn đoán Khắc phục",
+      "text": "| Mã lỗi (Hex) | Tên định danh (`fault_codes.h`) | Nhóm lỗi | Nguyên nhân vật lý / Điều kiện kích hoạt | Hướng kiểm tra & khắc phục |\n|---|---|---|---|---|\n| `0x1001` | `FAULT_4_20MA_LOOP_OPEN` | Cảm biến | Dòng vòng `4-20 mA` tụt dưới `< 3.6 mA` | Kiểm tra đứt dây tín hiệu, lỏng domino Header P11 hoặc mất nguồn nuôi cảm biến 24V. |\n| `0x1002` | `FAULT_4_20MA_LOOP_OVERCURRENT` | Cảm biến | Dòng vòng `4-20 mA` vượt `> 21.0 mA` | Kiểm tra chạm chập dây tín hiệu, hỏng bộ chuyển đổi transmitter hoặc sai trở shunt. |\n| `0x1003` | `FAULT_SENSOR_TIMEOUT` | Cảm biến | Cảm biến không phản hồi đúng hạn | Kiểm tra dây A/B RS485 (`PC10`/`PC11`), nguồn slave Modbus, địa chỉ `slave_id` và baud `9600 8N1`. |\n| `0x1004` | `FAULT_SENSOR_DATA_OUT_OF_BOUNDS` | Cảm biến | Giá trị đo sau hiệu chuẩn vượt `alarm_high` / `alarm_low` liên tục `>= alarm_debounce_s` (mặc định 3s) | Kiểm tra môi trường thực tế tại điểm đo, đối chiếu hệ số `scale_a`/`offset_b` hoặc điều chỉnh ngưỡng cảnh báo. |\n| `0x2001` | `FAULT_SD_CARD_NOT_DETECTED` | Lưu trữ | Không phát hiện thẻ nhớ SD | Kiểm tra khe cắm thẻ SD và tiếp xúc chân socket. |\n| `0x2002` | `FAULT_SD_WRITE_ERROR` | Lưu trữ | Lỗi ghi file log hoặc hỏng sector thẻ"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 5. Bảng Mã Lỗi Hệ thống (`fault_codes.h`) & Chẩn đoán Khắc phục",
+      "text": " SD | Format lại thẻ SD chuẩn FAT32 hoặc thay thẻ nhớ mới. |\n| `0x2003` | `FAULT_STORAGE_FULL` | Lưu trữ | Dung lượng lưu trữ đã đầy (`> 95%`) | Sao lưu dữ liệu cũ và dọn trống thẻ nhớ. |\n| `0x3001` | `FAULT_RTC_BATTERY_LOW` | Phần cứng | Pin cúc áo backup RTC (`CR2032`) yếu / mất giờ | Thay pin `CR2032` trên bo BKIT STM32F407 và đồng bộ lại thời gian thực. |\n| `0x3002` | `FAULT_SUPPLY_UNDERVOLTAGE` | Nguồn điện | Điện áp nguồn cấp trạm sụt dưới `< 10.5V` | Kiểm tra bộ nguồn DC cấp cho tủ trạm và cầu phân áp giám sát nguồn ở `CH3` (`PB0`). |\n| `0x3003` | `FAULT_DISPLAY_LCD` | Phần cứng | Lỗi khởi tạo hoặc mất giao tiếp màn hình FSMC LCD | Kiểm tra cáp cắm màn hình TFT LCD trên header FSMC và chân Reset `PC13`. |\n| `0x4001` | `FAULT_COMM_UART_PACKET_LOSS` | Giao tiếp | Lỗi sai mã kiểm tra CRC16 lặp lại liên tục trên UART | Kiểm tra nhiễu dây nối `PC6`/`PC7`, đảm bảo chung mass `GND` và đúng tốc độ `115200 bps`. |\n| `0x4002` | `FAULT_AI_GATEWAY_TIMEOUT` | Giao tiếp | ESP32-S3 AI Gateway mất phản hồi Keep-alive (`PING/PONG`) | Kiểm tra nguồn ESP32-S3, kết nối Wi-Fi/WebSocket tới `myserver` hoặc thử lệnh `ping` qua `stm32_control_datalogger`. |"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 5. Bảng Mã Lỗi Hệ thống (`fault_codes.h`) & Chẩn đoán Khắc phục",
+      "text": "Sau khi đã xử lý xong nguyên nhân vật lý, người vận hành có thể xóa cờ lỗi bằng phím `BACK` tại trạm hoặc yêu cầu AI gọi `stm32_control_datalogger(action=\"clear_faults\")`.\n\n---"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 6. Tóm tắt Giao thức Khung nhị phân UART STM32 ↔ ESP32 (`com_protocol.h`)",
+      "text": "*(Phần này giúp kỹ sư và AI hiểu cơ chế hoạt động bên dưới firmware ESP32-S3; AI luôn tương tác qua MCP tools, không tự tạo gói hex).*"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 6. Tóm tắt Giao thức Khung nhị phân UART STM32 ↔ ESP32 (`com_protocol.h`)",
+      "text": "- **Cấu trúc khung truyền**: `SOF (0xAA 0x55)` + `CMD (1 byte)` + `SEQ (1 byte)` + `LEN (2 byte Little-Endian, tối đa 128 byte)` + `PAYLOAD` + `CRC16-Modbus (2 byte)` + `EOF (0x0D)`.\n- **Các nhóm mã lệnh (`comm_cmd_t`)**:\n  - Kết nối & chẩn đoán: `0x01/0x81` (`PING`/`PONG`), `0x02/0x82` (Đọc 1 kênh), `0x1A/0x9A` (Đọc Telemetry động tất cả kênh đang bật), `0x03/0x83` (Đọc danh sách tối đa 8 mã lỗi), `0x04` (Xóa lỗi), `0x06` (Giả lập lỗi phục vụ kiểm thử).\n  - Vận hành trạm: `0x05` (Bật/tắt chế độ ghi log & chu kỳ), `0x07` (Bật/tắt đèn nền LCD `PA8`), `0x08` (Khởi động lại MCU STM32), `0x18` (Đặt trạng thái ngõ ra `CH12..CH14`), `0x19/0x99` (Đọc trạng thái ngõ ra).\n  - Quản lý cấu hình kênh động & NVS: `0x10` (Áp dụng cấu hình trực tiếp 32 byte), `0x11` (Tắt kênh), `0x12/0x92` (Đọc cấu hình kênh), `0x13/0x93` (Đề xuất cấu hình AI chờ xác nhận trên LCD & phản hồi kết quả), `0x15` (Khôi phục mặc định xuất xưởng), `0x16/0x96` (Đọc `config_version` & CRC), `0x17` (Ép lưu cấu hình RAM xuống Flash Sector 11 ngay lập tức).\n  - Bảo mật & đồng bộ: `0x20/0xA0` (Đổi mã PIN từ xa), `0x21/0xA1` (Đồng bộ cấu hình Cloud Uplink), `0x80` (`ACK`), `0xFF` (`NACK`).\n- **Bảng mã từ chối `NACK` (`comm_err"
+    },
+    {
+      "source": "DATALOGGER_ZEPHYR_MANUAL.md",
+      "heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 6. Tóm tắt Giao thức Khung nhị phân UART STM32 ↔ ESP32 (`com_protocol.h`)",
+      "text": "_t`)**:\n  - Lỗi khung truyền/hệ thống: `0x01` sai SOF, `0x02` sai CRC16, `0x03` tràn payload (>128B), `0x04` lệnh lạ, `0x05` tham số sai, `0x06` thiết bị đang bận, `0x07` lỗi khởi tạo phần cứng.\n  - Lỗi nghiệp vụ kênh & bảo mật: `0x10` xung đột chân `PA5` (`CH7`/`CH8`), `0x11` chế độ chưa hỗ trợ/chưa có driver, `0x12` ngưỡng cảnh báo sai, `0x13` kênh ngoài `1..18`, `0x14` lỗi ghi Flash Sector 11, `0x15` người dùng bấm `BACK` từ chối đề xuất, `0x16` hết hạn 60 giây chờ xác nhận, `0x17` sai mã PIN hiện tại, `0x18` mã PIN mới không thuộc 4–6 chữ số."
+    }
+  ]
+}

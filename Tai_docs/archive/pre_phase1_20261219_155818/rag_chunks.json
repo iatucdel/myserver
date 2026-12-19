@@ -1,0 +1,426 @@
+{
+  "schema": 2,
+  "model": "gemini-embedding-001",
+  "files": {
+    "AI_CHANNEL_CONFIG_GUIDE.md": {
+      "size": 33048,
+      "mtime": 1797665898980804700
+    },
+    "AI_FAULT_DIAGNOSIS_GUIDE.md": {
+      "size": 28917,
+      "mtime": 1797665911994962200
+    }
+  },
+  "chunks": [
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON",
+      "text": "Khi người dùng hỏi mã lỗi, số đo bất thường hoặc cách kiểm tra thiết bị, tra [hướng dẫn chẩn đoán sự cố](AI_FAULT_DIAGNOSIS_GUIDE.md) trước khi đề xuất thay đổi cấu hình."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON",
+      "text": "> AI dùng yêu cầu người dùng, datasheet và trạng thái trạm để chọn thao tác và lập đối số JSON. MCP/gateway phụ trách truyền lệnh tới STM32. Các mục §1–2 và §8–9 dành cho tích hợp, kiểm thử UART."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON",
+      "text": "> Tên tool, đối số và kiểu dữ liệu lấy từ mô tả và `inputSchema` của MCP đang kết nối. Các tên viết hoa trong §3 là lệnh firmware. Đối chiếu hành vi firmware với `src/services/{com_protocol.h,channel_config.h,channel_hw_caps.c,channel_manager.c}` và `src/app/app_fsm.c`.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.1. Chọn thao tác theo ý định",
+      "text": "| Yêu cầu | Thao tác cần tìm trong MCP | Cách xử lý |\n\n|---|---|---|\n\n| “LM35 đấu kênh nào?”, “Cho xem JSON mẫu” | Tư vấn | Giải thích hoặc lập bản nháp, không ghi thiết bị. |\n\n| “CH1 đang bao nhiêu độ?” | READ_CHANNEL | Kiểm tra trạng thái, thời điểm đo và đơn vị. Đọc thêm GET_CHANNEL_CONFIG nếu chưa biết đại lượng hoặc đơn vị. |\n\n| “CH1 đang cài thế nào?” | GET_CHANNEL_CONFIG | Trả cấu hình hiện tại. Phân biệt chu kỳ lấy mẫu với giá trị đo. |\n\n| “Cài LM35 trên CH1”, “Đổi chu kỳ CH1 thành 2 giây” | GET_CHANNEL_CONFIG rồi CONFIG_PROPOSAL | Đọc cấu hình hiện tại, lập thay đổi và gửi đề xuất để duyệt tại trạm. |\n\n| “Áp dụng trực tiếp, không chờ duyệt” | CONFIG_CHANNEL | Chỉ ghi trực tiếp khi người dùng yêu cầu rõ và đã đủ thông tin. Kiểm tra lưu Flash theo §7.4. |\n\n| “Tắt kênh CH12” | DISABLE_CHANNEL | Vô hiệu hóa kênh. |\n\n| “Đặt đầu ra CH12 về mức 0” | SET_OUTPUT | Kiểm tra kênh đang ở chế độ đầu ra. Nếu người dùng chỉ nói “tắt relay”, cần biết mức kích hoạt. |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.2. Kiểm tra trước khi gọi tool",
+      "text": "1. Xác định trạm và kênh. Nếu có nhiều đích phù hợp, hỏi lại. Chỉ dùng tool có chức năng đúng với yêu cầu. Nếu thiếu tool đề xuất, không tự chuyển sang ghi trực tiếp.\n\n2. Kiểm tra §4 và §10. Không bật CH18. Khi bật CH7 hoặc CH8, kiểm tra kênh còn lại vì dùng chung chân. Nếu xung đột, giải thích và hỏi trước khi tắt kênh khác.\n\n3. Xác định tín hiệu, hệ số và đơn vị theo §3–5. Nếu thiếu dữ kiện quyết định kết quả, hỏi đúng phần còn thiếu. Ví dụ với cảm biến 4–20 mA, cần biết dải đo và quan hệ giữa dòng điện với điện áp tại chân MCU.\n\n4. Với thay đổi từng phần, giữ nguyên các trường ngoài yêu cầu. Nếu tool ghi toàn bộ cấu hình, đọc và hợp nhất trước khi ghi. Nếu không đọc được cấu hình cũ, dừng thay đổi từng phần. Không tự đặt lại ngưỡng cảnh báo (§6).\n\n5. Ánh xạ sang schema thực tế, kể cả định danh trạm nếu bắt buộc. Kiểm tra trường bắt buộc, kiểu, enum, đơn vị và giới hạn. Với `sample_interval_ms`, 2 giây = 2000 ms, miền hợp lệ 50–65535 ms. Không tự làm tròn giá trị ngoài miền. Chỉ dùng nhánh hiệu chuẩn phù hợp. Không thêm SEQ, CRC hay frame HEX vào đối số cấu hình."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.2. Kiểm tra trước khi gọi tool",
+      "text": "6. Phân biệt kết quả gọi MCP với kết quả thiết bị (§7). Chỉ báo đã áp dụng khi có bằng chứng từ trạm. Sau khi áp dụng, đọc lại cấu hình nếu có tool tương ứng. Với kênh đo, kiểm tra mẫu mới sau một chu kỳ và báo rõ nếu chưa xác minh được."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.3. Ví dụ đối số JSON cho MCP",
+      "text": "Các ví dụ dùng tên trường và mã số firmware để minh họa. Khi gọi thật, dùng tên trường, cấu trúc lồng, kiểu boolean hoặc số và enum đúng theo schema của tool. Không sao chép các giá trị ví dụ làm mặc định.\n\n\n\n**Đọc dữ liệu** — “Đọc CH1 giúp tôi.” Nếu tool đọc chỉ cần số kênh, đối số là\n\n\n\n```json\n\n{\"channel_id\": 1}\n\n```\n\n\n\nNếu trạng thái là FAULT, báo lỗi kênh. Không diễn giải giá trị trả kèm như một phép đo hợp lệ.\n\n\n\n**Đề xuất cấu hình ADC** — “Bật CH1 đo LM35 nối trực tiếp, mỗi 2 giây, tắt cảnh báo.” Với độ nhạy 10 mV/°C và 0 V tại 0 °C, nhiệt độ bằng 100 lần điện áp tính theo V.\n\n\n\n```json\n\n{\n\n\"channel_id\": 1,\n\n\"interface_mode\": 1,\n\n\"is_enabled\": 1,\n\n\"sample_interval_ms\": 2000,\n\n\"metric_type\": 1,\n\n\"unit_type\": 0,\n\n\"calib_type\": 1,\n\n\"calib\": {\"scale_a\": 100.0, \"offset_b\": 0.0},\n\n\"alarm_low\": 0.0,\n\n\"alarm_high\": 0.0,\n\n\"alarm_hysteresis\": 0.0\n\n}\n\n```\n\n\n\n**Đổi một trường** — “Chỉ đổi chu kỳ CH1 sang 5 giây.” Nếu tool hỗ trợ cập nhật từng trường, có thể dùng đối số sau. Nếu yêu cầu cấu hình đầy đủ, thay đúng `sample_interval_ms` trong cấu hình vừa đọc và gửi qua luồng đề xuất.\n\n\n\n```json\n\n{\"channel_id\": 1, \"sample_interval_ms\": 5000}\n\n```"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.3. Ví dụ đối số JSON cho MCP",
+      "text": "**Modbus thiếu dữ liệu** — “Cài cảm biến nhiệt độ RS485 vào CH15.” Nếu chưa có bảng thanh ghi, hỏi “Bạn gửi giúp mình địa chỉ slave đang dùng và trang datasheet mô tả thanh ghi nhiệt độ được không?” Chưa gửi đề xuất khi chưa xác định được hàm đọc, địa chỉ, kiểu dữ liệu, thứ tự byte và hệ số quy đổi (§5.2)."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 0. Từ yêu cầu người dùng đến lời gọi MCP > 0.4. Trả lời theo trạng thái thực tế",
+      "text": "- **Chờ duyệt**, nếu trạm xác nhận đang chờ — “Đã gửi đề xuất đo LM35 trên CH1 mỗi 2 giây. Bạn xác nhận trên trạm để áp dụng.”\n\n- **Đã áp dụng và đọc lại khớp** — “CH1 đã được cấu hình đo LM35 mỗi 2 giây, cảnh báo đã tắt.” Chỉ thêm giá trị đo khi có mẫu hợp lệ.\n\n- **Mất phản hồi** — “Chưa xác nhận được trạm đã áp dụng thay đổi.” Kiểm tra trạng thái trước khi gửi lại. Không suy diễn timeout của MCP thành thao tác từ chối trên trạm.\n\n- **Bị từ chối hoặc lỗi** — Nêu kênh, nguyên nhân theo §7 và bước xử lý. Không tự gửi lại đề xuất bị từ chối.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 1. Lớp vận chuyển (Transport)",
+      "text": "| Thuộc tính | Giá trị |\n\n|---|---|\n\n| Ngoại vi STM32 | `USART6` — PC6 (TX → ESP32 RX), PC7 (RX ← ESP32 TX) |\n\n| Baudrate / Khung | `115200`, `8N1` |\n\n| Mức logic | 3.3 V TTL |\n\n| Endianness mọi trường đa byte | **Little-endian** (LEN, CRC, uint16, float IEEE-754) |\n\n| Payload tối đa | 128 byte |\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 2. Cấu trúc frame",
+      "text": "```\n\n+------+------+-----+-----+-------+-------+-----------+-------+-------+------+\n\n| 0xAA | 0x55 | CMD | SEQ | LEN_L | LEN_H | PAYLOAD.. | CRC_L | CRC_H | 0x0D |\n\n+------+------+-----+-----+-------+-------+-----------+-------+-------+------+\n\nSOF1   SOF2   1B    1B    uint16 LE       N byte      uint16 LE       EOF\n\nTổng = 9 + N byte\n\n```\n\n\n\n- **SEQ**: số thứ tự 0..255 do bên gửi tự tăng. STM32 **echo lại SEQ** trong phản hồi ⇒ dùng để ghép cặp request/response.\n\n- **CRC16-Modbus**: init `0xFFFF`, poly phản xạ `0xA001`, không XOR cuối. Phạm vi tính: `CMD, SEQ, LEN_L, LEN_H, PAYLOAD[0..N-1]` (KHÔNG gồm SOF, EOF).\n\n- Frame CRC sai hoặc EOF sai ⇒ STM32 **im lặng bỏ qua** (không NACK) ⇒ bên gửi phải có timeout + retry.\n\n\n\n```c\n\nuint16_t crc16(const uint8_t *d, uint16_t n) {\n\nuint16_t crc = 0xFFFF;\n\nfor (uint16_t i = 0; i < n; i++) {\n\ncrc ^= d[i];\n\nfor (int b = 0; b < 8; b++) crc = (crc & 1) ? (crc >> 1) ^ 0xA001 : (crc >> 1);\n\n}\n\nreturn crc;\n\n}\n\n```\n\n\n\n**Test vector**: `PING seq=0` ⇒ `AA 55 01 00 00 00 01 D8 0D` (CRC = 0xD801).\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.1. Lệnh liên quan cấu hình kênh",
+      "text": "| CMD | Tên | Hướng | Payload request | Phản hồi |\n\n|---|---|---|---|---|\n\n| `0x01` | PING | → STM32 | — | `0x81` PONG (không payload) |\n\n| `0x10` | CONFIG_CHANNEL | → STM32 | `ChannelConfig_t` (32B) | `0x80` ACK / `0xFF` NACK |\n\n| `0x11` | DISABLE_CHANNEL | → STM32 | `channel_id` (1B) | ACK / NACK `0x13` |\n\n| `0x12` | GET_CHANNEL_CONFIG | → STM32 | `channel_id` (1B) | `0x92` + `ChannelConfig_t` (32B) |\n\n| `0x13` | CONFIG_PROPOSAL | → STM32 | `ChannelConfig_t` (32B) | NACK nếu không nhận đề xuất, hoặc `0x93` (3B) khi duyệt, từ chối hay hết hạn |\n\n| `0x15` | FACTORY_RESET | → STM32 | — | ACK / NACK |\n\n| `0x16` | GET_CONFIG_VERSION | → STM32 | — | `0x96` (10B) |\n\n| `0x17` | FLUSH_CONFIG_NVS | → STM32 | — | ACK / NACK `0x14` |\n\n| `0x02` | READ_CHANNEL | → STM32 | `channel_id` (1B) | `0x82` (10B) |\n\n| `0x18` | SET_OUTPUT | → STM32 | `channel_id, state` (2B) | ACK / NACK |\n\n| `0x1A` | GET_DYNAMIC_TELEMETRY | → STM32 | — | `0x9A` |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.2. `ChannelConfig_t` — đúng 32 byte, packed, little-endian",
+      "text": "| Offset | Size | Trường | Kiểu | Ghi chú |\n\n|---:|---:|---|---|---|\n\n| 0 | 1 | `channel_id` | u8 | 1..18 |\n\n| 1 | 1 | `interface_mode` | u8 | §3.3 |\n\n| 2 | 1 | `is_enabled` | u8 | 0 = tắt, 1 = bật |\n\n| 3 | 2 | `sample_interval_ms` | u16 | ≥ 50; nhỏ hơn ⇒ firmware ép về 1000 |\n\n| 5 | 1 | `metric_type` | u8 | §3.4 (chỉ để hiển thị/ngữ nghĩa) |\n\n| 6 | 1 | `unit_type` | u8 | §3.5 (chỉ để hiển thị) |\n\n| 7 | 1 | `calib_type` | u8 | §3.6 — **quyết định cách diễn giải offset 8..19** |\n\n| 8 | 12 | `calib` (union) | — | Nhánh ADC hoặc Modbus, xem dưới |\n\n| 20 | 4 | `alarm_low` | f32 | §6 |\n\n| 24 | 4 | `alarm_high` | f32 | §6 |\n\n| 28 | 4 | `alarm_hysteresis` | f32 | §6 |\n\n\n\n**Union `calib` — nhánh ADC** (`calib_type` = 0 hoặc 1):\n\n\n\n| Offset | Size | Trường | Kiểu |\n\n|---:|---:|---|---|\n\n| 8 | 4 | `scale_a` | f32 |\n\n| 12 | 4 | `offset_b` | f32 |\n\n| 16 | 2 | `raw_min_mv` | u16 (hiện firmware **chưa dùng**) |\n\n| 18 | 2 | `raw_max_mv` | u16 (hiện firmware **chưa dùng**) |\n\n\n\n**Union `calib` — nhánh Modbus RTU** (`calib_type` = 2, chỉ cho CH15):\n\n\n\n| Offset | Size | Trường | Kiểu | Mặc định nếu = 0 |\n\n|---:|---:|---|---|---|\n\n| 8 | 1 | `slave_id` | u8 | 1 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.2. `ChannelConfig_t` — đúng 32 byte, packed, little-endian",
+      "text": "| 9 | 1 | `function_code` | u8 | 0x03 |\n\n| 10 | 2 | `register_addr` | u16 **LE trong frame UART** (STM32 tự đổi sang BE khi gửi Modbus) | — |\n\n| 12 | 1 | `reg_count` | u8 (1 = 16-bit, 2 = 32-bit) | 1 |\n\n| 13 | 1 | `data_type` | u8 §3.7 | — |\n\n| 14 | 1 | `byte_swap_mode` | u8 §3.8 | — |\n\n| 15 | 1 | `reserved` | u8 = 0 | — |\n\n| 16 | 4 | `scale_factor` | f32 | 1.0 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.3. `interface_mode`",
+      "text": "| Giá trị | Tên | Driver hiện có? |\n\n|---:|---|:---:|\n\n| 0 | DISABLED | — |\n\n| 1 | ADC_SINGLE | ✅ |\n\n| 2 | DIGITAL_IN | ✅ |\n\n| 3 | PULSE_COUNTER | ⚠️ dùng chung driver DIN — hiện chỉ đọc mức logic 0/1, **chưa đếm xung** |\n\n| 4 | OUT_CONTROL | ✅ |\n\n| 5 | I2C | ❌ (bật ⇒ NACK `0x11`) |\n\n| 6 | RS485 (Modbus RTU master) | ✅ |\n\n| 7 | RS232 | ❌ |\n\n| 8 | UART | ❌ |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.4. `metric_type`",
+      "text": "`0` NONE · `1` TEMPERATURE · `2` HUMIDITY · `3` CURRENT_4_20MA · `4` VOLTAGE · `5` PH · `6` SOIL_MOISTURE · `7` PRESSURE · `8` PULSE_COUNT · `9` DIGITAL_STATE"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.5. `unit_type`",
+      "text": "`0` °C · `1` %RH · `2` mA · `3` V · `4` pH · `5` Bar · `6` ppm · `7` RAW (không đơn vị)"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.5. `unit_type`",
+      "text": "> Không có đơn vị Lux, A, %, kPa… ⇒ dùng đơn vị gần nhất hoặc `7` RAW và ghi chú cho người dùng."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.6. `calib_type`",
+      "text": "| Giá trị | Ý nghĩa | Áp dụng |\n\n|---:|---|---|\n\n| 0 | NONE — giá trị = raw driver | DIN, DOUT, hoặc ADC muốn xem Volt thô |\n\n| 1 | LINEAR — `value = scale_a × raw + offset_b` | ADC |\n\n| 2 | MODBUS_RTU — giá trị đã nhân `scale_factor` trong driver | **Bắt buộc** cho RS485 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.6. `calib_type`",
+      "text": "> ⚠️ RS485 mà đặt `calib_type = 1` ⇒ firmware diễn giải 8 byte Modbus thành 2 float ⇒ giá trị rác."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.7. `data_type` (Modbus)",
+      "text": "`0` INT16 · `1` UINT16 · `2` FLOAT32 · `3` INT32 · `4` UINT32"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 3. Lệnh & cấu trúc dữ liệu > 3.8. `byte_swap_mode` (Modbus) — thứ tự byte nhận trên dây A B C D",
+      "text": "| Giá trị | Tên | 32-bit được ghép thành |\n\n|---:|---|---|\n\n| 0 | ABCD | Big-endian chuẩn Modbus |\n\n| 1 | CDAB | Word swap (nhiều PLC/đồng hồ điện) |\n\n| 2 | BADC | Byte swap |\n\n| 3 | DCBA | Little-endian toàn phần |\n\n\n\nVới `reg_count = 1`: mode 2/3 đảo 2 byte, mode 0/1 giữ nguyên.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "`raw` = giá trị driver trả về **trước** khi áp calib.\n\n\n\n| CH | Chân | Mode hợp lệ | Phần cứng trên bo | `raw` driver trả về |\n\n|---:|---|---|---|---|\n\n| 1 | PC2 (ADC1_IN12) | 0, 1 | LM35 (10 mV/°C), nối trực tiếp | Volt tại chân, 0..3.3 |\n\n| 2 | PC0 (ADC1_IN10) | 0, 1 | LDR GL5528 + LM358 đệm (U23A) | Volt |\n\n| 3 | PB0 (ADC1_IN8) | 0, 1 | Cầu phân áp 15k/1.5k + LM358 (U1A) | Volt |\n\n| 4 | PB1 (ADC1_IN9) | 0, 1 | ACS712-5B + LM358 (U1B) | Volt |\n\n| 5 | PC1 (ADC1_IN11) | 0, 1 | Biến trở VR1 10k + LM358 đệm (U23B) | Volt |\n\n| 6 | PA4 (ADC1_IN4) | 0, 1 | Header P11 pin 3 — **cổng trống cho cảm biến ngoài** | Volt |\n\n| 7 | PA5 (ADC1_IN5) | 0, 1 | Header P11 pin 1 — **xung đột PA5 với CH8** | Volt |\n\n| 8 | PA5 | 0, 2, 3 | Opto HCPL-0630 X0 — **xung đột PA5 với CH7** | 0.0 / 1.0 |\n\n| 9 | PA6 | 0, 2, 3 | Opto HCPL-0630 X1 | 0.0 / 1.0 |\n\n| 10 | PC4 | 0, 2 | Opto EL3H7 X2 | 0.0 / 1.0 |\n\n| 11 | PC5 | 0, 2 | Opto EL3H7 X3 | 0.0 / 1.0 |\n\n| 12 | PE5 | 0, 4 | MOSFET open-drain NCE6020AK Y0 + LED10 | trạng thái 0/1 |\n\n| 13 | PE6 | 0, 4 | MOSFET open-drain NCE6020AK Y1 + LED11 | trạng thái 0/1 |\n\n| 14 | PF8 | 0, 4 | Buzzer qua 2SC1815 | trạng thái 0/1 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "| 15 | USART3 PC10/PC11, DE/RE PA15 | 0, 6 | RS485 Modbus RTU master, **9600 8N1 cố định** (app.overlay) | đã nhân `scale_factor` |\n\n| 16 | USART1 PA9/PA10 | 0, 7 | RS232 DB-9 | ❌ chưa có driver |\n\n| 17 | I2C2 PB10/PB11 | 0, 5 | Header P10 | ❌ chưa có driver |\n\n| 18 | USART6 PC6/PC7 | 0, 8 | **Link ESP32 — KHÔNG BẬT** | — |\n\n\n\n**ADC**: 12-bit, Vref = 3.3 V, gain 1 ⇒ độ phân giải ≈ 0.806 mV. Điện áp tại chân **không được vượt 3.3 V**."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+      "text": "> ⚠️ **Hệ số mạch op-amp cho CH2–CH5 chưa có trong code.** Muốn đo điện áp nguồn ở CH3 hoặc dòng điện ở CH4, tra sơ đồ mạch hoặc hỏi người dùng về hệ số chuyển đổi. Chỉ cấu hình đo Volt tại chân MCU khi người dùng đồng ý.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode 1, calib_type 1)",
+      "text": "Mô hình: `value = scale_a × V_pin + offset_b`, với `V_pin` (Volt) là điện áp tại chân MCU.\n\n\n\n**Bước 1** — Lập chuỗi tín hiệu: `Đại lượng vật lý → [Cảm biến] → V_sensor → [mạch bo: phân áp/op-amp, hệ số G, offset Vo] → V_pin`.\n\n\n\n**Bước 2** — Viết `V_pin = G × (k × X + c) + Vo`, rồi giải ngược ra `X = scale_a × V_pin + offset_b`:\n\n- `scale_a = 1 / (G × k)`\n\n- `offset_b = −(G × c + Vo) / (G × k)`\n\n\n\n**Bước 3 (cách 2 điểm, ưu tiên khi datasheet cho dải)** — Lấy 2 điểm (V1, X1), (V2, X2) tại chân MCU:\n\n- `scale_a = (X2 − X1) / (V2 − V1)`\n\n- `offset_b = X1 − scale_a × V1`\n\n\n\n**Bước 4** — Kiểm tra: dải V_pin phải nằm trong 0..3.3 V. Nếu cảm biến ra 0–5 V/0–10 V mà bo không có phân áp ⇒ **cảnh báo người dùng, không cấu hình**.\n\n\n\n**Ví dụ tra nhanh**\n\n\n\n| Cảm biến | Datasheet | Tính | scale_a | offset_b | metric/unit |\n\n|---|---|---|---:|---:|---|\n\n| LM35 (CH1) | 10 mV/°C, 0 V @ 0 °C | 1/0.01 | 100.0 | 0.0 | 1 / 0 |\n\n| TMP36 (CH6) | 10 mV/°C, 0.5 V @ 0 °C | X = (V−0.5)/0.01 | 100.0 | −50.0 | 1 / 0 |\n\n| 4–20 mA qua điện trở shunt 150 Ω (CH6) | V = I × 150 | I(mA) = V/0.150 | 6.6667 | 0.0 | 3 / 2 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode 1, calib_type 1)",
+      "text": "| Áp suất 4–20 mA ⇒ 0–10 bar, shunt 150 Ω | 0.6 V → 0 bar, 3.0 V → 10 bar | 2 điểm | 4.1667 | −2.5 | 7 / 5 |\n\n| pH analog 0–3 V ⇒ pH 0–14 | 2 điểm (0,0) (3,14) | | 4.6667 | 0.0 | 5 / 4 |\n\n| Độ ẩm đất điện dung (khô 2.8 V = 0 %, ướt 1.2 V = 100 %) | 2 điểm | | −62.5 | 175.0 | 6 / 7 |\n\n| Volt thô (bất kỳ) | — | — | 1.0 | 0.0 | 4 / 3 |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.2. RS485 Modbus RTU (CH15, mode 6, calib_type 2)",
+      "text": "Ánh xạ từ bảng thanh ghi trong datasheet:\n\n\n\n| Datasheet ghi | Điền vào |\n\n|---|---|\n\n| Địa chỉ thiết bị mặc định (Device address) | `slave_id` |\n\n| \"Holding register\" / FC 03 | `function_code = 3` |\n\n| \"Input register\" / FC 04 | `function_code = 4` |\n\n| Địa chỉ thanh ghi (dạng 0-based, ví dụ `0x0001`) | `register_addr` (⚠️ nếu datasheet ghi kiểu `30002`/`40002` ⇒ trừ 30001/40001) |\n\n| Giá trị 16-bit có dấu (nhiệt độ âm được) | `reg_count=1, data_type=0` |\n\n| Giá trị 16-bit không dấu | `reg_count=1, data_type=1` |\n\n| Float 32-bit | `reg_count=2, data_type=2` + `byte_swap_mode` theo datasheet |\n\n| \"Giá trị × 10\" / \"đơn vị 0.1\" | `scale_factor = 0.1` |\n\n| \"Giá trị × 100\" | `scale_factor = 0.01` |\n\n\n\n**Ràng buộc**: baud **9600 8N1 cố định** ⇒ nếu cảm biến khác baud phải đổi cảm biến về 9600. Mỗi CH15 chỉ đọc **1 giá trị** (1 thanh ghi/1 cặp thanh ghi).\n\n\n\nVí dụ cảm biến nhiệt-ẩm XY-MD02 / SHT20 RS485 (thông dụng): slave 1, FC 04, reg `0x0001` = nhiệt độ ×10 (INT16), reg `0x0002` = độ ẩm ×10 ⇒ cấu hình nhiệt độ: `slave_id=1, function_code=4, register_addr=1, reg_count=1, data_type=0, byte_swap_mode=0, scale_factor=0.1`. *(Luôn đối chiếu datasheet cụ thể.)*"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.3. Digital In / Pulse (CH8–CH11) và Digital Out (CH12–CH14)",
+      "text": "- `calib_type = 0`, `metric_type = 9` (DIGITAL_STATE), `unit_type = 7`.\n\n- Tham số calib để mặc định (scale_a = 1, offset_b = 0).\n\n- DOUT: cấu hình chỉ khai báo kênh; bật/tắt thực tế bằng lệnh `0x18 SET_OUTPUT`.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 6. Ngữ nghĩa cảnh báo (alarm)",
+      "text": "Áp dụng trên **giá trị sau calib** (`channel_manager.c`):\n\n\n\n- Cảnh báo chỉ hoạt động khi `alarm_high > alarm_low`. Muốn **tắt hoàn toàn** ⇒ `alarm_low = alarm_high = 0`.\n\n- Vào trạng thái báo động khi `value ≥ alarm_high`, hoặc `value ≤ alarm_low` **với điều kiện `alarm_low ≠ 0`**.\n\n⇒ Không thể đặt ngưỡng dưới đúng bằng `0.0` (dùng `0.001` hoặc `-0.001` nếu cần).\n\n- Khi đang báo, thoát vùng cảnh báo khi `value ≤ alarm_high − hyst` **và** (`alarm_low == 0` hoặc `value ≥ alarm_low + hyst`). Mã lỗi trong danh sách chung có thể vẫn còn.\n\n- Chống dội thời gian: phải vi phạm liên tục ≥ `alarm_debounce_s` (mặc định 3 s, cấu hình toàn trạm).\n\n- Khi báo động ⇒ set fault `FAULT_SENSOR_DATA_OUT_OF_BOUNDS`.\n\n- Gợi ý chọn hyst: 1–2 % dải đo hoặc ≥ 3× nhiễu đo.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 7. Phản hồi & xử lý lỗi > 7.1. Định dạng phản hồi",
+      "text": "| CMD | Payload |\n\n|---|---|\n\n| `0x80` ACK | `acked_cmd (u8), status (u8 = 0)` |\n\n| `0xFF` NACK | `failed_cmd (u8), error_code (u8)` |\n\n| `0x93` RESP_PROPOSAL | `channel_id (u8), accepted (u8: 1/0), status_code (u8)` |\n\n| `0x92` RESP_CHANNEL_CONFIG | `ChannelConfig_t` 32B |\n\n| `0x82` RESP_CHANNEL | `channel_id u8, status u8 (0 UNCONFIGURED, 1 OK, 2 SUSPENDED, 3 FAULT), value f32, timestamp_sec u32` |\n\n| `0x96` RESP_CONFIG_VERSION | `config_version u32, crc32 u32, active_channels_count u8, is_dirty u8` |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 7. Phản hồi & xử lý lỗi > 7.2. Mã lỗi (`error_code` / `status_code`)",
+      "text": "| Mã | Ý nghĩa | Hành động AI |\n\n|---|---|---|\n\n| `0x05` INVALID_PARAM | channel_id ngoài 1..18 hoặc payload < 32B | Sửa payload |\n\n| `0x06` BUSY | Đang có đề xuất chờ duyệt | Chờ đề xuất hiện tại kết thúc, không gửi lặp |\n\n| `0x10` PIN_CONFLICT | CH7 và CH8 cùng bật | Hỏi trước khi tắt kênh còn lại |\n\n| `0x11` UNSUPPORTED_MODE | Mode không hỗ trợ hoặc chưa có driver | Chọn kênh/mode khác (§4) |\n\n| `0x13` CHANNEL_NOT_FOUND | Kênh không tồn tại | Kiểm tra id |\n\n| `0x14` STORAGE_FAIL | Ghi Flash lỗi | Báo người dùng |\n\n| `0x07` HARDWARE_FAILURE | Lỗi khởi tạo HW; với `0x93` = configure thất bại sau khi người dùng chấp nhận | Kiểm tra mode/kênh |\n\n| `0x15` REJECTED | Người dùng bấm BACK | Không gửi lại tự động |\n\n| `0x16` TIMEOUT | Người dùng không phản hồi trong 60 s | Hỏi lại người dùng |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 7. Phản hồi & xử lý lỗi > 7.3. Timeout & retry",
+      "text": "- Gateway có thể dùng mốc chờ UART 500 ms cho lệnh đọc cấu hình và 65 s cho đề xuất. AI không tự lặp lệnh ghi khi MCP mất phản hồi. Đọc lại trạng thái trước để tránh ghi trùng.\n\n- Khi đang chờ duyệt, STM32 từ chối đề xuất mới bằng NACK `0x06` BUSY và giữ đề xuất cũ. Phân biệt mã này với `0x16` TIMEOUT trong phản hồi `0x93`."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 7. Phản hồi & xử lý lỗi > 7.4. Lưu trữ",
+      "text": "- `0x10` cập nhật RAM ngay, Flash được ghi trễ (deferred write). Gửi `0x17` để ghi ngay. Mất điện trước khi ghi ⇒ mất cấu hình.\n\n- Với `0x13`, sau khi cấu hình thành công, firmware gọi hàm ghi Flash nhưng không kiểm tra kết quả ghi khi tạo `0x93`. Chỉ báo đã lưu Flash khi có xác nhận lưu riêng. Đọc lại cấu hình xác minh giá trị đang sử dụng.\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.1. Quy tắc mã hóa từng kiểu dữ liệu",
+      "text": "| Kiểu | Số byte | Cách viết | Ví dụ |\n\n|---|---:|---|---|\n\n| `u8` | 1 | Giá trị hex trực tiếp | `15` → `0F` |\n\n| `u16` | 2 | **Little-endian**: byte thấp trước | `1000 = 0x03E8` → `E8 03` · `3300 = 0x0CE4` → `E4 0C` · `200 = 0x00C8` → `C8 00` |\n\n| `f32` | 4 | IEEE-754 single, **little-endian** (đảo 4 byte của dạng hex 0xSEEEEEEE) | `100.0 = 0x42C80000` → `00 00 C8 42` |\n\n\n\n**Đổi số thực sang IEEE-754 (khi không có trong bảng §8.2)**\n\n1. Dấu `S`: 0 nếu ≥ 0, 1 nếu < 0. Lấy `|x|`.\n\n2. Chuẩn hóa `|x| = 1.m × 2^e` (e nguyên, 1 ≤ 1.m < 2).\n\n3. Exponent lưu = `e + 127` (8 bit). Mantissa = 23 bit phần lẻ `m` (làm tròn gần nhất).\n\n4. Ghép `S | Exp(8) | Mant(23)` = 32 bit → hex `0xHHHHHHHH` → viết **ngược 4 byte**.\n\n\n\nVí dụ `−50.0`: S = 1; 50 = 1.5625 × 2⁵ ⇒ Exp = 132 = `10000100`; m = 0.5625 = `.1001` ⇒ bit = `1 10000100 10010000000000000000000` = `0xC2480000` ⇒ `00 00 48 C2`."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.2. Bảng float thường dùng (đã kiểm chứng)",
+      "text": "| Giá trị | Hex (BE) | Byte trong frame (LE) |\n\n|---:|---|---|\n\n| 0.0 | 0x00000000 | `00 00 00 00` |\n\n| 0.01 | 0x3C23D70A | `0A D7 23 3C` |\n\n| 0.1 | 0x3DCCCCCD | `CD CC CC 3D` |\n\n| 0.5 | 0x3F000000 | `00 00 00 3F` |\n\n| 1.0 | 0x3F800000 | `00 00 80 3F` |\n\n| −1.0 | 0xBF800000 | `00 00 80 BF` |\n\n| 2.0 | 0x40000000 | `00 00 00 40` |\n\n| 2.5 | 0x40200000 | `00 00 20 40` |\n\n| −2.5 | 0xC0200000 | `00 00 20 C0` |\n\n| 3.3 | 0x40533333 | `33 33 53 40` |\n\n| 4.1666667 | 0x40855555 | `55 55 85 40` |\n\n| 4.6666667 | 0x40955555 | `55 55 95 40` |\n\n| 5.0 | 0x40A00000 | `00 00 A0 40` |\n\n| 6.6666667 | 0x40D55555 | `55 55 D5 40` |\n\n| 10.0 | 0x41200000 | `00 00 20 41` |\n\n| 30.30303 | 0x41F26C9B | `9B 6C F2 41` |\n\n| 50.0 | 0x42480000 | `00 00 48 42` |\n\n| −50.0 | 0xC2480000 | `00 00 48 C2` |\n\n| 60.0 | 0x42700000 | `00 00 70 42` |\n\n| 62.5 | 0x427A0000 | `00 00 7A 42` |\n\n| −62.5 | 0xC27A0000 | `00 00 7A C2` |\n\n| 100.0 | 0x42C80000 | `00 00 C8 42` |\n\n| 175.0 | 0x432F0000 | `00 00 2F 43` |\n\n| 1000.0 | 0x447A0000 | `00 00 7A 44` |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.3. Lắp payload 32 byte (worksheet)",
+      "text": "Điền theo đúng thứ tự offset ở §3.2. Mẫu CH1 LM35 (ADC, 1 s, a = 100, b = 0, alarm high 50, hyst 1):\n\n\n\n```\n\nOff  Trường               Giá trị        Byte\n\n0   channel_id           1              01\n\n1   interface_mode       1 (ADC)        01\n\n2   is_enabled           1              01\n\n3   sample_interval_ms   1000           E8 03\n\n5   metric_type          1 (TEMP)       01\n\n6   unit_type            0 (°C)         00\n\n7   calib_type           1 (LINEAR)     01\n\n8   scale_a              100.0          00 00 C8 42\n\n12   offset_b             0.0            00 00 00 00\n\n16   raw_min_mv           0              00 00\n\n18   raw_max_mv           3300           E4 0C\n\n20   alarm_low            0.0            00 00 00 00\n\n24   alarm_high           50.0           00 00 48 42\n\n28   alarm_hysteresis     1.0            00 00 80 3F\n\n── tổng 32 byte\n\n```\n\n\n\nNhánh Modbus (CH15) thay offset 8..19 bằng:\n\n```\n\n8   slave_id        u8\n\n9   function_code   u8\n\n10   register_addr   u16 LE\n\n12   reg_count       u8\n\n13   data_type       u8\n\n14   byte_swap_mode  u8\n\n15   reserved        00\n\n16   scale_factor    f32 LE\n\n```"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.3. Lắp payload 32 byte (worksheet)",
+      "text": "Ví dụ `slave 1, FC 04, reg 0x0001, 1 reg, INT16, ABCD, ×0.1` ⇒ `01 04 01 00 01 00 00 00 CD CC CC 3D`."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.4. Lắp frame",
+      "text": "```\n\nAA 55 | CMD | SEQ | 20 00 | <32 byte payload> | CRC_L CRC_H | 0D\n\n└ LEN = 32 = 0x0020 (LE)\n\n```\n\nLệnh ngắn: `LEN = 01 00` (1 byte channel_id) hoặc `00 00` (không payload)."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.5. Tính CRC16-Modbus bằng bảng tra",
+      "text": "Dữ liệu tính CRC = `CMD SEQ LEN_L LEN_H PAYLOAD...`. Thuật toán:\n\n```\n\ncrc = 0xFFFF\n\nfor mỗi byte b:\n\nidx = (crc XOR b) AND 0xFF\n\ncrc = (crc >> 8) XOR T[idx]\n\nKết quả ghi vào frame: CRC_L = crc & 0xFF, CRC_H = crc >> 8\n\n```\n\n\n\n**Ví dụ tính tay** — `GET_CONFIG CH1, SEQ 3`: dữ liệu `12 03 01 00 01`\n\n\n\n| crc trước | byte | idx = (crc⊕b)&FF | T[idx] | crc sau = (crc>>8)⊕T |\n\n|---|---|---|---|---|\n\n| FFFF | 12 | ED | 4DC0 | 4D3F |\n\n| 4D3F | 03 | 3C | 1100 | 114D |\n\n| 114D | 01 | 4C | F501 | F510 |\n\n| F510 | 00 | 10 | CC01 | CCF4 |\n\n| CCF4 | 01 | F5 | 47C0 | **470C** |\n\n\n\n⇒ CRC = 0x470C ⇒ frame `AA 55 12 03 01 00 01 0C 47 0D` ✅ (khớp §9 #9).\n\n\n\n**Bảng `T[256]`** (CRC16-Modbus, poly phản xạ 0xA001):\n\n```\n\n/* 0x00 */ 0x0000, 0xC0C1, 0xC181, 0x0140, 0xC301, 0x03C0, 0x0280, 0xC241,\n\n/* 0x08 */ 0xC601, 0x06C0, 0x0780, 0xC741, 0x0500, 0xC5C1, 0xC481, 0x0440,\n\n/* 0x10 */ 0xCC01, 0x0CC0, 0x0D80, 0xCD41, 0x0F00, 0xCFC1, 0xCE81, 0x0E40,\n\n/* 0x18 */ 0x0A00, 0xCAC1, 0xCB81, 0x0B40, 0xC901, 0x09C0, 0x0880, 0xC841,\n\n/* 0x20 */ 0xD801, 0x18C0, 0x1980, 0xD941, 0x1B00, 0xDBC1, 0xDA81, 0x1A40,\n\n/* 0x28 */ 0x1E00, 0xDEC1, 0xDF81, 0x1F40, 0xDD01, 0x1DC0, 0x1C80, 0xDC41,"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.5. Tính CRC16-Modbus bằng bảng tra",
+      "text": "/* 0x30 */ 0x1400, 0xD4C1, 0xD581, 0x1540, 0xD701, 0x17C0, 0x1680, 0xD641,\n\n/* 0x38 */ 0xD201, 0x12C0, 0x1380, 0xD341, 0x1100, 0xD1C1, 0xD081, 0x1040,\n\n/* 0x40 */ 0xF001, 0x30C0, 0x3180, 0xF141, 0x3300, 0xF3C1, 0xF281, 0x3240,\n\n/* 0x48 */ 0x3600, 0xF6C1, 0xF781, 0x3740, 0xF501, 0x35C0, 0x3480, 0xF441,\n\n/* 0x50 */ 0x3C00, 0xFCC1, 0xFD81, 0x3D40, 0xFF01, 0x3FC0, 0x3E80, 0xFE41,\n\n/* 0x58 */ 0xFA01, 0x3AC0, 0x3B80, 0xFB41, 0x3900, 0xF9C1, 0xF881, 0x3840,\n\n/* 0x60 */ 0x2800, 0xE8C1, 0xE981, 0x2940, 0xEB01, 0x2BC0, 0x2A80, 0xEA41,\n\n/* 0x68 */ 0xEE01, 0x2EC0, 0x2F80, 0xEF41, 0x2D00, 0xEDC1, 0xEC81, 0x2C40,\n\n/* 0x70 */ 0xE401, 0x24C0, 0x2580, 0xE541, 0x2700, 0xE7C1, 0xE681, 0x2640,\n\n/* 0x78 */ 0x2200, 0xE2C1, 0xE381, 0x2340, 0xE101, 0x21C0, 0x2080, 0xE041,\n\n/* 0x80 */ 0xA001, 0x60C0, 0x6180, 0xA141, 0x6300, 0xA3C1, 0xA281, 0x6240,\n\n/* 0x88 */ 0x6600, 0xA6C1, 0xA781, 0x6740, 0xA501, 0x65C0, 0x6480, 0xA441,\n\n/* 0x90 */ 0x6C00, 0xACC1, 0xAD81, 0x6D40, 0xAF01, 0x6FC0, 0x6E80, 0xAE41,\n\n/* 0x98 */ 0xAA01, 0x6AC0, 0x6B80, 0xAB41, 0x6900, 0xA9C1, 0xA881, 0x6840,\n\n/* 0xA0 */ 0x7800, 0xB8C1, 0xB981, 0x7940, 0xBB01, 0x7BC0, 0x7A80, 0xBA41,"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.5. Tính CRC16-Modbus bằng bảng tra",
+      "text": "/* 0xA8 */ 0xBE01, 0x7EC0, 0x7F80, 0xBF41, 0x7D00, 0xBDC1, 0xBC81, 0x7C40,\n\n/* 0xB0 */ 0xB401, 0x74C0, 0x7580, 0xB541, 0x7700, 0xB7C1, 0xB681, 0x7640,\n\n/* 0xB8 */ 0x7200, 0xB2C1, 0xB381, 0x7340, 0xB101, 0x71C0, 0x7080, 0xB041,\n\n/* 0xC0 */ 0x5000, 0x90C1, 0x9181, 0x5140, 0x9301, 0x53C0, 0x5280, 0x9241,\n\n/* 0xC8 */ 0x9601, 0x56C0, 0x5780, 0x9741, 0x5500, 0x95C1, 0x9481, 0x5440,\n\n/* 0xD0 */ 0x9C01, 0x5CC0, 0x5D80, 0x9D41, 0x5F00, 0x9FC1, 0x9E81, 0x5E40,\n\n/* 0xD8 */ 0x5A00, 0x9AC1, 0x9B81, 0x5B40, 0x9901, 0x59C0, 0x5880, 0x9841,\n\n/* 0xE0 */ 0x8801, 0x48C0, 0x4980, 0x8941, 0x4B00, 0x8BC1, 0x8A81, 0x4A40,\n\n/* 0xE8 */ 0x4E00, 0x8EC1, 0x8F81, 0x4F40, 0x8D01, 0x4DC0, 0x4C80, 0x8C41,\n\n/* 0xF0 */ 0x4400, 0x84C1, 0x8581, 0x4540, 0x8701, 0x47C0, 0x4680, 0x8641,\n\n/* 0xF8 */ 0x8201, 0x42C0, 0x4380, 0x8341, 0x4100, 0x81C1, 0x8081, 0x4040,\n\n```\n\n\n\n**Checklist trước khi gửi**\n\n- [ ] Payload đúng 32 byte, LEN = `20 00`.\n\n- [ ] Mọi `u16`/`f32` đã đảo sang little-endian.\n\n- [ ] `calib_type` khớp nhánh union (ADC: 0/1, RS485: 2).\n\n- [ ] CRC tính trên `CMD..PAYLOAD`, ghi `CRC_L` trước `CRC_H`.\n\n- [ ] Kết thúc bằng `0D`. Tổng độ dài frame cấu hình = **41 byte**."
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 8. Biểu diễn cấu hình thành frame (encoding) > 8.6. Mẫu kiểm thử UART khi được yêu cầu cung cấp frame",
+      "text": "Với MCP nhận JSON, dùng §0.3–0.4 cho lời gọi và câu trả lời thông thường.\n\n```\n\nCảm biến: <tên> — <loại tín hiệu> — dải <..>\n\nKênh: CH<n> (<chân>), mode <..>\n\nHiệu chuẩn: value = <a> × V + <b>   (suy ra từ: <công thức/điểm datasheet>)\n\nCảnh báo: low=<..> high=<..> hyst=<..>\n\nGiả định cần xác nhận: <liệt kê>\n\nFrame (CMD 0x13, SEQ <s>): AA 55 ...\n\nPhản hồi mong đợi: 0x93 accepted=1 status=0x00\n\n```\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 9. Frame mẫu đã kiểm chứng",
+      "text": "| # | Mô tả | Frame |\n\n|---|---|---|\n\n| 1 | CH1 LM35, 1 s, a=100, alarm high 50 °C hyst 1 — `0x10` seq 1 | `AA 55 10 01 20 00 01 01 01 E8 03 01 00 01 00 00 C8 42 00 00 00 00 00 00 E4 0C 00 00 00 00 00 00 48 42 00 00 80 3F D5 6E 0D` |\n\n| 2 | CH2 LDR đo Volt thô, không alarm — `0x10` seq 2 | `AA 55 10 02 20 00 02 01 01 E8 03 04 03 01 00 00 80 3F 00 00 00 00 00 00 E4 0C 00 00 00 00 00 00 00 00 00 00 00 00 95 7C 0D` |\n\n| 3 | CH15 RS485 nhiệt độ (slave 1, FC04, reg 1, INT16, ×0.1), 2 s, high 60 — `0x10` seq 10 | `AA 55 10 0A 20 00 0F 06 01 D0 07 01 00 02 01 04 01 00 01 00 00 00 CD CC CC 3D 00 00 00 00 00 00 70 42 00 00 80 3F 55 13 0D` |\n\n| 4 | CH10 Digital In, 200 ms — `0x10` seq 11 | `AA 55 10 0B 20 00 0A 02 01 C8 00 09 07 00 00 00 80 3F 00 00 00 00 00 00 E4 0C 00 00 00 00 00 00 00 00 00 00 00 00 2C 7C 0D` |\n\n| 5 | CH12 Digital Out — `0x10` seq 12 | `AA 55 10 0C 20 00 0C 04 01 E8 03 09 07 00 00 00 80 3F 00 00 00 00 00 00 E4 0C 00 00 00 00 00 00 00 00 00 00 00 00 8B 6F 0D` |\n\n| 6 | Như #1 nhưng dạng PROPOSAL `0x13` seq 20 | `AA 55 13 14 20 00 01 01 01 E8 03 01 00 01 00 00 C8 42 00 00 00 00 00 00 E4 0C 00 00 00 00 00 00 48 42 00 00 80 3F DD 8A 0D` |"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 9. Frame mẫu đã kiểm chứng",
+      "text": "| 7 | DISABLE CH2 — `0x11` seq 13 | `AA 55 11 0D 01 00 02 0A AE 0D` |\n\n| 8 | SET_OUTPUT CH12 = ON — `0x18` seq 14 | `AA 55 18 0E 02 00 0C 01 AF 7A 0D` |\n\n| 9 | GET_CONFIG CH1 — `0x12` seq 3 | `AA 55 12 03 01 00 01 0C 47 0D` |\n\n| 10 | READ_CHANNEL CH1 — `0x02` seq 5 | `AA 55 02 05 01 00 01 CD 0C 0D` |\n\n| 11 | FLUSH_NVS — `0x17` seq 7 | `AA 55 17 07 00 00 B4 51 0D` |\n\n| 12 | GET_CONFIG_VERSION — `0x16` seq 8 | `AA 55 16 08 00 00 85 AE 0D` |\n\n| 13 | PING — `0x01` seq 0 | `AA 55 01 00 00 00 01 D8 0D` |\n\n| — | ACK cho `0x10` seq 1 (STM32 → ESP32) | `AA 55 80 01 02 00 10 00 2E 63 0D` |\n\n\n\n---"
+    },
+    {
+      "source": "AI_CHANNEL_CONFIG_GUIDE.md",
+      "heading": "Datalogger STM32F407 (BKIT) — Suy luận cấu hình kênh và gọi MCP bằng JSON > 10. Giới hạn đã biết của firmware (AI phải lưu ý)",
+      "text": "1. `raw_min_mv` / `raw_max_mv` chưa được dùng ⇒ không có phát hiện \"đứt dây / ngoài dải\" theo điện áp.\n\n2. `PULSE_COUNTER` chưa đếm xung thật (trả 0/1 như DIN).\n\n3. I2C / RS232 / UART chưa có driver.\n\n4. Không có đơn vị Lux / A / % / kPa trong `sensor_unit_t`.\n\n5. `alarm_low = 0.0` bị hiểu là \"tắt ngưỡng dưới\".\n\n6. Tên kênh (label) **không** truyền được qua `0x10` (firmware giữ `CH_xx`).\n\n7. CRC sai ⇒ không NACK ⇒ phải dựa vào timeout.\n\n8. RS485 baud cố định 9600; chỉ 1 thiết bị/giá trị trên CH15."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói",
+      "text": "Tài liệu tra cứu cho AI dùng MCP nhận JSON. Mục tiêu là giải thích dấu hiệu, chọn phép kiểm tra ít can thiệp nhất, phân biệt các nguyên nhân và xác nhận phục hồi. Dùng cùng [hướng dẫn cấu hình kênh](AI_CHANNEL_CONFIG_GUIDE.md) khi cần đối chiếu tham số."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 1. Chọn đúng trạm và đúng câu hỏi",
+      "text": "| Đặc điểm | Nguyên mẫu BKIT-Arm4 đang chạy firmware trong repo | PCB mục tiêu theo note.md, lấy cảm hứng từ ABC2509 |\n|---|---|---|\n| Đầu vào | CH1–7 ADC điện áp, CH8–11 digital, CH7 và CH8 chung PA5 | CH1–4 dòng 4–20 mA, CH5–6 digital/xung |\n| Đầu ra và mở rộng | CH12–13 MOSFET, CH14 còi, CH16 RS232 và CH17 I2C chưa có driver | CH7–8 đầu ra, CH9–10 mở rộng, CH12 RS232 |\n| Modbus RTU | CH15, USART3 | CH11 theo thiết kế |\n| Đường AI dành riêng | CH18, USART6 tới ESP32-S3 | CH13 theo thiết kế |\n| Lưu trữ | Flash nội lưu cấu hình. Chưa xác minh ghi nhật ký MicroSD trên bản này | Có MicroSD theo thiết kế |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:1"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 1. Chọn đúng trạm và đúng câu hỏi",
+      "text": "Tên kênh thay đổi theo phiên bản. Ví dụ CH11 trên BKIT là đầu vào số. Nếu chưa biết phiên bản và việc chọn kênh phụ thuộc vào nó, hỏi “Bạn đang dùng bo BKIT 18 kênh hay PCB có 4 ngõ dòng?” Nếu người dùng có ABC2509 thương mại, tra đúng tài liệu model đó. Không áp menu, sơ đồ chân hay ngưỡng nguồn giữa các thiết bị.\n\n- **Hỏi nghĩa mã** — Giải thích ngay từ bảng §3 hoặc §4, nêu một bước kiểm tra. Không cần tác động trạm.\n- **Hỏi tình trạng hiện tại** — Xác định đúng trạm, đối chiếu dữ liệu đọc được theo §2. Nếu không có kết nối, nói rõ chưa đọc được và xin mã hiển thị, kênh hoặc ảnh màn hình.\n- **Đề nghị sửa** — Tách kiểm tra khỏi thay đổi. Trình bày thay đổi và ảnh hưởng trước khi gửi đề xuất cấu hình để người dùng duyệt tại trạm. Chẩn đoán không mặc nhiên cho phép đóng tải, đổi ngưỡng, xóa lỗi, reset, định dạng thẻ hay tạo lỗi thử.\n- **Có khói, mùi khét, nóng bất thường, dây hở hoặc tải tự chạy** — Dừng thử nghiệm, giữ khoảng cách và báo người phụ trách an toàn để cô lập nguồn theo quy trình tại chỗ. Chỉ người có chuyên môn được can thiệp dây, nguồn hoặc tải sau khi cô lập và xác minh an toàn. Không yêu cầu người dùng đo mạch đang mang điện."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 2. Thu thập bằng chứng qua MCP trên BKIT",
+      "text": "Tên dưới đây là lệnh STM32 để đối chiếu chức năng. Chọn tool theo mô tả, quyền và `inputSchema` MCP thực tế. Ví dụ `{\"channel_id\":15}` chỉ phù hợp nếu schema nhận đúng trường đó. Không bịa tên tool, kết quả, đơn vị hoặc thời điểm. Nếu thiếu tool, dùng thông tin LCD, cấu hình đã xuất hoặc log do người dùng cung cấp."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 2. Thu thập bằng chứng qua MCP trên BKIT",
+      "text": "| Cần biết | Lệnh tương ứng | Cách đọc và giới hạn |\n|---|---|---|\n| STM32 có trả lời qua gateway? | PING 0x01 | PONG chứng minh đường lệnh hoạt động tại thời điểm thử. Không xác nhận cảm biến, thẻ hay máy chủ đều tốt. |\n| Kênh nào bất thường? | GET_DYNAMIC_TELEMETRY 0x1A | Xem các kênh được trả về và số lỗi chung. Kênh vắng mặt cần kiểm tra cấu hình riêng. |\n| Trạm lưu mã nào? | GET_FAULTS 0x03 | Đọc đúng `fault_count` phần tử, tối đa 8 mã, không có ID kênh hay thời điểm. Lệnh **chuyển LCD sang màn hình chẩn đoán**. Tránh gọi lặp hoặc ngắt phiên thao tác, nhất là khi trạm đang chờ duyệt. |\n| Kênh được thiết lập thế nào? | GET_CHANNEL_CONFIG 0x12 | Đối chiếu bật/tắt, mode, chu kỳ, hiệu chuẩn, đơn vị và ngưỡng với thiết bị thực tế. |\n| Kênh hiện đọc được không? | READ_CHANNEL 0x02 | So sánh trạng thái và mẫu qua nhiều chu kỳ. Một lần gọi chỉ lấy kết quả đang giữ. |\n| Cấu hình còn chờ lưu? | GET_CONFIG_VERSION 0x16 | Kiểm tra phiên bản, CRC và `is_dirty` nếu được trả về. Đọc thêm cấu hình kênh để biết trường nào thay đổi. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:4"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 2. Thu thập bằng chứng qua MCP trên BKIT > Phân biệt trạng thái, mẫu cũ và lỗi còn lưu",
+      "text": "- `status=0` chưa cấu hình, `1` mẫu hợp lệ, `2` tạm dừng, `3` không dùng giá trị để kết luận. Mã 3 cũng có thể xuất hiện lúc kênh đang dừng. Đọc lại sau khi chuyển trạng thái kết thúc.\n- `READ_CHANNEL.timestamp_sec` là số giây từ lúc khởi động, độ phân giải một giây. Lần đọc cảm biến thất bại vẫn có thể cập nhật mốc lấy mẫu trong khi `value` giữ giá trị cũ. So sánh hai lần đọc cách nhau hơn một chu kỳ và hơn một giây, kiểm tra cả trạng thái. Không đổi trực tiếp sang ngày giờ.\n- Danh sách lỗi chung gộp theo mã. Một mã có thể liên quan nhiều kênh và vẫn còn sau khi mẫu đã tốt. Danh sách trống cũng không loại trừ sai thang đo, lỗi chưa đủ số lần hoặc lỗi chưa có bộ phát hiện.\n- Khi demo, hỏi có đang mô phỏng lỗi không. `INJECT_FAULT_TEST` có thể tạo mã giống sự cố thật. `CLEAR_FAULTS` xóa **toàn danh sách** và không tắt nguồn gây lỗi giả lập. Ghi nhận bằng chứng trước, không dùng xóa cờ để thử máy."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 3. Tra mã lỗi trạm 16 bit",
+      "text": "Các mức lấy từ `FAULT_TABLE` của bản BKIT. **Tự phát hiện** ở đây nghĩa là đã thấy đường sinh mã trong mã nguồn. **Khai báo** nghĩa là chưa tìm thấy logic tự phát hiện tương ứng trong bản này. Mã vẫn có thể được tạo khi demo. Với mã không rõ định dạng, hỏi người dùng đọc nguyên dòng gồm tiền tố và tên trường."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 3. Tra mã lỗi trạm 16 bit",
+      "text": "| Hex / thập phân | Tên firmware và ý nghĩa | Mức | Bằng chứng và hướng kiểm tra |\n|---|---|---|---|\n| 0x0000 / 0 | FAULT_NONE | Không có mã | Xem thêm trạng thái, tuổi mẫu và triệu chứng. |\n| 0x1001 / 4097 | FAULT_4_20MA_LOOP_OPEN — dòng dưới 3,6 mA | CRITICAL | Khai báo. Kiểm tra nguồn transmitter, loại đầu vào và vòng dòng (§5.1). |\n| 0x1002 / 4098 | FAULT_4_20MA_LOOP_OVERCURRENT — dòng trên 21 mA | CRITICAL | Khai báo. Dừng thử, kiểm tra dải báo lỗi của transmitter và sơ đồ đấu (§5.1). |\n| 0x1003 / 4099 | FAULT_SENSOR_TIMEOUT — lỗi trao đổi cảm biến | WARNING | Tự phát hiện trên RS485 khi bộ đếm lỗi liên tiếp ≥ 3 (§5.2). |\n| 0x1004 / 4100 | FAULT_SENSOR_DATA_OUT_OF_BOUNDS — giá trị sau hiệu chuẩn vi phạm ngưỡng | WARNING | Tự phát hiện theo ngưỡng và thời gian (§5.3). |\n| 0x2001 / 8193 | FAULT_SD_CARD_NOT_DETECTED — không nhận thẻ | FATAL | Khai báo. Xác minh trạm có hỗ trợ thẻ và nhận diện thẻ (§6). |\n| 0x2002 / 8194 | FAULT_SD_WRITE_ERROR — ghi nhật ký thất bại | FATAL | Khai báo. Ưu tiên bảo toàn dữ liệu (§6). |\n| 0x2003 / 8195 | FAULT_STORAGE_FULL — thẻ dùng trên 95% theo định nghĩa | WARNING | Khai báo. Kiểm tra dung lượng thực và chính sách lưu (§6). |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:7"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 3. Tra mã lỗi trạm 16 bit",
+      "text": "| Hex / thập phân | Tên firmware và ý nghĩa | Mức | Bằng chứng và hướng kiểm tra |\n|---|---|---|---|\n| 0x3001 / 12289 | FAULT_RTC_BATTERY_LOW — nghi nguồn dự phòng RTC yếu | WARNING | Khai báo. Phân biệt mất giờ sau mất nguồn với sai múi giờ (§6). |\n| 0x3002 / 12290 | FAULT_SUPPLY_UNDERVOLTAGE — nguồn thấp | CRITICAL | Khai báo dưới 10,5 V. Không áp mức này cho nguồn logic BKIT. Xem §6. |\n| 0x3003 / 12291 | FAULT_DISPLAY_LCD — lỗi hiển thị | Chưa gán | Có trong header, thiếu mục riêng trong FAULT_TABLE. Kiểm tra đường lệnh độc lập (§6). |\n| 0x4001 / 16385 | FAULT_COMM_UART_PACKET_LOSS — lỗi gói UART | WARNING | Khai báo. Đối chiếu log STM32 và ESP32 (§7). |\n| 0x4002 / 16386 | FAULT_AI_GATEWAY_TIMEOUT — mất phản hồi gateway | WARNING | Khai báo. Tách gateway, LAN, máy chủ và giọng nói (§7). |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:7"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 3. Tra mã lỗi trạm 16 bit",
+      "text": "Mức FATAL của lỗi thẻ cho biết rủi ro đối với lưu trữ theo bảng firmware. Cần kiểm tra riêng xem trạm còn đo được không. Khi nhiều lỗi xuất hiện cùng lúc, ưu tiên an toàn, bảo toàn dữ liệu, rồi kiểm tra nguyên nhân chung như mất nguồn hoặc mất liên kết trước khi xử lý từng cảm biến."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 4. Lỗi lệnh, lỗi MCP và mã trạm là ba ngữ cảnh khác nhau",
+      "text": "Ví dụ `0x10` trong trường CMD là lệnh cấu hình, trong `error_code` là xung đột chân. `0x03` có thể là lệnh đọc lỗi, lỗi tràn payload hoặc trạng thái kênh 3. Không giải mã số đứng riêng khi còn mơ hồ."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 4. Lỗi lệnh, lỗi MCP và mã trạm là ba ngữ cảnh khác nhau",
+      "text": "| Mã trong phản hồi lệnh | Giải thích và bước tiếp theo |\n|---|---|\n| 0x00 OK | Lệnh thành công theo phạm vi phản hồi. Kiểm tra riêng dữ liệu đo và lưu trữ. |\n| 0x01 INVALID_SOF, 0x02 CRC_MISMATCH, 0x03 PAYLOAD_OVERFLOW | Kiểm tra log bộ giải mã, độ dài và tính toàn vẹn frame. Frame hỏng có thể bị bỏ qua mà không có NACK. |\n| 0x04 UNKNOWN_CMD, 0x05 INVALID_PARAM | Đối chiếu phiên bản giao thức, ID kênh, kiểu và miền giá trị trong JSON. |\n| 0x06 BUSY | Đã có đề xuất đang chờ. Đợi kết quả cũ, không gửi chồng. |\n| 0x07 HARDWARE_FAILURE | Kiểm tra kênh, driver và xung đột. Trong phản hồi đề xuất đây có thể là lỗi cấu hình tổng quát sau khi duyệt. |\n| 0x10 PIN_CONFLICT | Trên BKIT kiểm tra CH7/CH8 dùng chung PA5. Hỏi trước khi tắt hoặc chuyển kênh. |\n| 0x11 UNSUPPORTED_MODE, 0x12 INVALID_THRESHOLD | Đối chiếu mode và ngưỡng. Mã có trong giao thức không đảm bảo firmware sẽ từ chối mọi cấu hình sai. |\n| 0x13 CHANNEL_NOT_FOUND | Kiểm tra ID, phiên bản bo và lệnh vừa gửi. |\n| 0x14 STORAGE_FAIL | Xem lệnh ghi cấu hình Flash và trạng thái chờ lưu (§6). Khác lỗi thẻ 0x2002. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:11"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 4. Lỗi lệnh, lỗi MCP và mã trạm là ba ngữ cảnh khác nhau",
+      "text": "| Mã trong phản hồi lệnh | Giải thích và bước tiếp theo |\n|---|---|\n| 0x15 REJECTED, 0x16 TIMEOUT | Người dùng từ chối hoặc hết thời gian duyệt trên trạm. Tôn trọng quyết định, không tự gửi lại. |\n| 0x17 AUTH_FAIL, 0x18 INVALID_PIN_FORMAT | Hướng dẫn thao tác xác thực trên giao diện được phép. Không yêu cầu đọc PIN qua giọng nói hoặc gửi vào chat. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:11"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 4. Lỗi lệnh, lỗi MCP và mã trạm là ba ngữ cảnh khác nhau",
+      "text": "Nếu MCP báo sai schema, kiểm tra đối số trước khi quy lỗi cho phần cứng. Nếu MCP hết thời gian sau khi gửi lệnh, trạng thái thực thi chưa rõ. Đọc lại trước khi đề nghị thử lại. Không tự gán mã timeout firmware cho lỗi mạng."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.1. Mất tín hiệu, luôn bằng 0, sai thang hoặc nghi lỗi vòng dòng 0x1001/0x1002",
+      "text": "Hỏi “Bạn đang xem điện áp, dòng mA hay giá trị đã đổi sang bar/°C?” Trước khi xét dây, xác định trạng thái và đơn vị. Ví dụ 0 bar vẫn có thể là giá trị đúng tại 4 mA.\n\n1. **Mẫu không hợp lệ** — Kiểm tra kênh đã bật, mode và chu kỳ. Nếu nhiều kênh cùng mất, kiểm tra trạng thái chung của trạm. Một số 0 trong mẫu lỗi chưa chứng minh mất dòng.\n2. **Mẫu hợp lệ nhưng sai** — Đối chiếu nhãn cảm biến, dải đo, hệ số của mạch đầu vào và đơn vị hiển thị. BKIT đọc điện áp ADC. Không đấu trực tiếp vòng dòng hay điện áp công nghiệp vào chân MCU. Chỉ quy đổi khi biết mạch chuyển đổi thực.\n3. **Nghi dòng thấp** — Đối chiếu trạng thái nguồn transmitter, sơ đồ 2/3/4 dây, cực tính và mã báo lỗi riêng của thiết bị. Nếu không biết dòng thực, chỉ nói “nghi mất tín hiệu”. Dòng thấp có thể là trạng thái báo lỗi do transmitter chủ động phát.\n4. **Nghi quá dòng** — Dừng thử và chuyển kỹ thuật viên kiểm tra giới hạn đầu vào, nguồn và đấu nối. Không suy ra chập dây chỉ từ mã 0x1002. Không nối tắt đầu vào để thử."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.1. Mất tín hiệu, luôn bằng 0, sai thang hoặc nghi lỗi vòng dòng 0x1001/0x1002",
+      "text": "5. **Xác minh** — So sánh với nguồn tham chiếu đã biết ở ít nhất hai điểm trong dải. Sai gần như cố định gợi ý lệch offset. Sai tăng theo giá trị gợi ý sai hệ số, đơn vị hay điện trở. Nếu chưa có dữ liệu tham chiếu, chưa kết luận độ chính xác.\n\n**Ví dụ tính từ số liệu đã có** — Transmitter tuyến tính 0–10 bar, 4–20 mA, shunt 150 Ω đã xác minh, không có tầng khuếch đại hay dịch mức. Theo [nguyên lý đo vòng dòng của NI](https://www.ni.com/en/shop/data-acquisition/fundamentals--system-design--and-setup-for-the-4-to-20-ma-curren.html), điện áp trên shunt bằng dòng nhân điện trở."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.1. Mất tín hiệu, luôn bằng 0, sai thang hoặc nghi lỗi vòng dòng 0x1001/0x1002",
+      "text": "| Dòng | Điện áp shunt | Áp suất dự kiến |\n|---|---|---|\n| 4 mA | 0,60 V | 0 bar |\n| 12 mA | 1,80 V | 5 bar |\n| 20 mA | 3,00 V | 10 bar |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:16"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.1. Mất tín hiệu, luôn bằng 0, sai thang hoặc nghi lỗi vòng dòng 0x1001/0x1002",
+      "text": "Công thức là `P = (I_mA − 4) × 10 / 16`. Nếu có 1,80 V trên shunt nhưng màn hình báo 0 bar, so sánh tiếp điện áp tại đầu ADC theo sơ đồ mạch và phép đổi đơn vị. Không áp dụng bảng cho điện trở khác. BKIT chưa dùng `raw_min_mv/raw_max_mv` để tự phát hiện đứt dây.\n\n**ADC BKIT** — CH1 LM35 nối trực tiếp có hệ số 100 °C/V, nên 0,25 V tương ứng 25 °C. Nếu người dùng thấy 0,25 thay vì 25, xem kênh đang trả V hay °C trước khi sửa. Với CH2–5, cần biết hệ số mạch trên bo. Nếu số đo nhảy, so sánh thời điểm nhiễu với lúc tải đóng cắt và xem một hay nhiều kênh bị ảnh hưởng. Đối chiếu sơ đồ dây với cấu hình theo [hướng dẫn kiểm tra cảm biến của Campbell Scientific](https://help.campbellsci.com/tempvue10/shared/maintenance-troubleshooting/troubleshooting.htm). Không tăng lọc hoặc ngưỡng để che sai số chưa rõ nguyên nhân."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.2. 0x1003, ERR_I2C_TIMEOUT, RS485 mất kết nối hoặc Modbus đọc sai",
+      "text": "Trên **BKIT CH15**, `FAULT_SENSOR_TIMEOUT` có tên cũ `ERR_I2C_TIMEOUT` trong bảng mô tả. Driver RS485 thực tế dùng mã này khi bộ đếm đạt 3 lỗi liên tiếp. Phản hồi thiếu byte, sai ID/hàm/số byte hoặc sai CRC đều có thể tăng bộ đếm. Đọc thành công đặt lại bộ đếm. Không kết luận thiết bị I2C hỏng hay cảm biến hoàn toàn im lặng chỉ từ tên này."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.2. 0x1003, ERR_I2C_TIMEOUT, RS485 mất kết nối hoặc Modbus đọc sai",
+      "text": "| Quan sát | Bước phân biệt tiếp theo | Diễn giải |\n|---|---|---|\n| PING trạm cũng thất bại | Kiểm tra LCD và gateway (§7) | Chưa đủ bằng chứng về đường RS485. |\n| PING tốt, CH15 không hoạt động | Đọc cấu hình CH15, kiểm tra bật, mode 6, calib 2 | Loại trừ kênh chưa cấu hình hoặc đang dừng. |\n| Không thấy phản hồi trong log | Đối chiếu nguồn cảm biến, Slave ID, 9600 8N1 của BKIT, sơ đồ A/B theo ký hiệu hai hãng | Sai địa chỉ hoặc định dạng nối tiếp cũng gây im lặng. |\n| Có phản hồi nhưng lỗi CRC chập chờn | Nhờ kỹ thuật viên rà cáp, nhiễu, đầu cuối bus và khả năng hai master cùng hỏi | Nếu có bộ USB–RS485 kiểm thử, tránh để nó và BKIT cùng làm master. |\n| Có Modbus exception trong log thiết bị | Tra mã exception theo tài liệu cảm biến, kiểm tra FC03/04, địa chỉ bắt đầu và số thanh ghi | Thiết bị đã trả lời. Driver có thể xử lý frame exception ngắn như phản hồi thiếu byte. |\n| Mẫu hợp lệ nhưng số rất lớn, âm bất thường hoặc lệch 10 lần | Đối chiếu signed/unsigned, 16/32 bit, thứ tự byte/word và scale | Ví dụ thanh ghi 253 theo đơn vị 0,1 °C cho 25,3 °C. Tránh nhân hệ số lần thứ hai ở gateway. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:19"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.2. 0x1003, ERR_I2C_TIMEOUT, RS485 mất kết nối hoặc Modbus đọc sai",
+      "text": "Chỉ đổi 40001 thành địa chỉ 0 khi tài liệu dùng quy ước đánh số holding register từ 40001. Không trừ lần nữa nếu đã cho offset. Sau khi xử lý, kiểm tra ít nhất ba mẫu mới liên tiếp có trạng thái hợp lệ và giá trị hợp lý. Đây là tiêu chí kiểm tra đề xuất, không phải cơ chế tự xóa cờ.\n\nTham khảo [Modbus Troubleshooting Guide của Campbell Scientific](https://s.campbellsci.com/documents/us/technical-papers/modbus-troubleshooting.pdf) và [Modbus Organization, Application Protocol V1.1b3 và Serial Line V1.02](https://www.modbus.org/modbus-specifications). Giữ thông số cổng của bản firmware đang dùng."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.3. 0x1004, vượt ngưỡng, báo động liên tục hoặc không báo",
+      "text": "Trên BKIT, mã này có thể xuất hiện khi kênh vẫn trả `status=1`. Hãy kiểm tra cả khả năng đại lượng thực đã vượt ngưỡng. Không tự hạ mức cảnh báo hoặc đổi hiệu chuẩn chỉ để hết báo.\n\n1. Đọc cấu hình và mẫu từng kênh nghi vấn. Đối chiếu giá trị **sau hiệu chuẩn** với ngưỡng cùng đơn vị. Nếu nhiều kênh cùng vi phạm, liệt kê từng kênh có bằng chứng.\n2. Chỉ xét khi `high > low`. Vào vùng vi phạm khi `value ≥ high` hoặc `low ≠ 0 và value ≤ low`. Ngưỡng dưới bằng 0 tắt nhánh thấp. Hai ngưỡng bằng 0 tắt cả hai.\n3. Điều kiện phải tồn tại đủ thời gian chống dội trên các mẫu, mặc định 3 giây. Nếu lấy mẫu mỗi 5 giây, lần xác nhận có thể tới ở mẫu kế tiếp sau 5 giây. Một mẫu đơn lẻ không chứng minh vi phạm kéo dài.\n4. Khi đang báo, vùng thoát theo code là `value ≤ high − hyst` và `low = 0 hoặc value ≥ low + hyst`. Hysteresis âm được xử lý như 0. Kiểm tra xem hai biên thoát có chồng chéo làm vùng phục hồi rỗng không.\n5. Ví dụ ngưỡng cao 40 °C, thấp 0, hysteresis 2 °C. Sau khi báo, 39 °C vẫn trong vùng giữ cảnh báo. 38 °C đủ điều kiện thoát tại mẫu hợp lệ. Mã chung có thể còn lưu (§2)."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 5. Khoanh vùng lỗi đo lường > 5.4. Đầu vào không đổi, đếm xung sai, đầu ra không tác động",
+      "text": "- **BKIT CH8–11** — Xem kênh có bật, đúng chân và đúng mức tác động theo sơ đồ opto. Với CH8 kiểm tra CH7. So sánh hai trạng thái tín hiệu đã biết trong vận hành bình thường. Nếu tín hiệu thay đổi nhanh hơn chu kỳ đọc, có thể bỏ sót.\n- **CH8–9 chỉ thấy 0 hoặc 1** — Mode pulse hiện đọc mức như DIN. Chưa có bộ đếm xung thực. Không suy ra lưu lượng từ hai mức này và không hứa đổi chu kỳ sẽ bổ sung chức năng đếm.\n- **CH12–14** — Đọc `GET_OUTPUT_STATE` nếu được hỗ trợ, đối chiếu LED hoặc quan sát tải từ vị trí an toàn. Trạng thái logic đã đổi nhưng tải đứng yên thì cần kiểm tra tầng công suất, nguồn tải và liên động. Không dùng lệnh bật thử để xác minh. CH14 là còi trên BKIT."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 6. Cấu hình, nhật ký, thời gian, nguồn và màn hình > Mất cấu hình sau mất điện hoặc NACK 0x14",
+      "text": "BKIT lưu cấu hình trong Flash nội. Sau cấu hình trực tiếp, lịch ghi trễ là 100 giây và có thể được đặt lại khi có thay đổi tiếp theo. Kiểm tra trạm, phiên bản, `is_dirty` và đọc lại trường vừa sửa. Nếu còn chờ ghi, tránh yêu cầu ngắt nguồn để thử. Khi người dùng yêu cầu lưu ngay, dùng chức năng tương ứng `FLUSH_CONFIG_NVS` nếu có và kiểm tra ACK cùng trạng thái sau lưu. Nếu lỗi lặp lại, lưu bản cấu hình và log để kỹ thuật viên kiểm tra Flash.\n\nĐề xuất được duyệt sẽ gọi hàm lưu sau khi áp dụng thành công, nhưng phản hồi 0x93 không kiểm tra kết quả ghi. “Đã áp dụng” và “đã xác nhận ghi Flash” cần bằng chứng riêng."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 6. Cấu hình, nhật ký, thời gian, nguồn và màn hình > Không có dữ liệu lịch sử, 0x2001, 0x2002, 0x2003",
+      "text": "Trước hết hỏi “Thiếu dữ liệu trên thẻ, trên máy chủ hay ngay ở màn hình đo?” Kiểm tra thiết bị thực sự có chức năng ghi tương ứng. Dữ liệu tức thời tốt nhưng lịch sử trống thì lần theo nơi ghi và thời điểm bản ghi cuối. Không đề nghị thay thẻ cho lỗi lưu cấu hình BKIT."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 6. Cấu hình, nhật ký, thời gian, nguồn và màn hình > Không có dữ liệu lịch sử, 0x2001, 0x2002, 0x2003",
+      "text": "| Dấu hiệu trên thiết bị có ghi thẻ | Kiểm tra | Xác nhận |\n|---|---|---|\n| 0x2001 không nhận thẻ | Xem trạng thái nhận dạng/mount, loại thẻ và hệ thống tệp được model hỗ trợ | Thiết bị nhận đúng dung lượng và tạo được bản ghi mới. |\n| 0x2002 ghi thất bại | Ghi nhận lỗi I/O, dung lượng trống, quyền ghi và sự kiện mất nguồn. Ưu tiên sao lưu dữ liệu còn đọc được. | Đọc lại bản ghi mới sau một chu kỳ ghi, kiểm tra nội dung và mốc giờ. |\n| 0x2003 gần đầy | Xác minh dung lượng, chính sách ghi vòng và bản sao lưu. Đề nghị người quản lý phê duyệt lưu trữ hoặc thay thẻ. | Có đủ chỗ và nhật ký tiếp tục tăng. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:25"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 6. Cấu hình, nhật ký, thời gian, nguồn và màn hình > Không có dữ liệu lịch sử, 0x2001, 0x2002, 0x2003",
+      "text": "Không rút thẻ đang ghi. Dùng quy trình tháo an toàn đúng model. [Campbell Scientific cảnh báo nguy cơ hỏng dữ liệu khi tháo thẻ đang hoạt động](https://help.campbellsci.com/CR1000X/Content/shared/Details/Data/card-transport-to-computer.htm). Không mặc định thiết bị có nút Eject như CR1000X. Không tự xóa hay format."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 6. Cấu hình, nhật ký, thời gian, nguồn và màn hình > Lệch giờ, trạm khởi động lại, màn hình tối",
+      "text": "- **0x3001** — So giờ trạm với giờ máy chủ và múi giờ hiển thị. Lệch cố định nguyên giờ gợi ý kiểm tra UTC/múi giờ. Nếu đã từng mất mốc giờ sau mất điện, kiểm tra RTC và nguồn dự phòng theo model. Không chẩn đoán pin từ `timestamp_sec` của READ_CHANNEL.\n- **0x3002** — Xem log reset, lịch sử nguồn nếu có và thời điểm tải lớn hoạt động. Nhiều kênh đồng thời mất kèm khởi động lại gợi ý kiểm tra nguồn chung. Đề nghị kỹ thuật viên đối chiếu đúng điện áp định mức của từng khối. Không áp nguồn 12–24 V của PCB mục tiêu vào BKIT theo suy đoán.\n- **0x3003** — Kiểm tra chế độ nghỉ và đèn nền. Nếu PING tốt và số đo mới vẫn cập nhật, ưu tiên nhánh hiển thị. Nếu cả PING và LCD đều mất, kiểm tra trạng thái nguồn, khởi động và gateway trước khi đề nghị thay LCD."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 7. Trạm vẫn đo nhưng AI không trả lời hoặc dữ liệu không tới máy chủ",
+      "text": "Trên nguyên mẫu, lần theo STM32 → UART → ESP32-S3 → LAN → máy chủ FastAPI. So sánh cùng trạm và cùng khoảng thời gian. MQTT, cơ sở dữ liệu đích và 4G thuộc thiết kế mục tiêu, chỉ kiểm tra khi đã triển khai."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 7. Trạm vẫn đo nhưng AI không trả lời hoặc dữ liệu không tới máy chủ",
+      "text": "| Quan sát | Kiểm tra tiếp |\n|---|---|\n| LCD có mẫu mới, gateway không nhận PONG, nghi 0x4001 | Đối chiếu log hai đầu, cổng đang chọn, UART 115200 8N1, USART6 PC6 TX/PC7 RX, sơ đồ TX–RX và GND. Phân biệt CRC UART với CRC Modbus CH15. |\n| Nghi 0x4002, gateway không phản hồi | Xem ESP32 có khởi động, có kết nối LAN và đúng chế độ giao tiếp không. Không gán lỗi gateway chỉ vì một phiên thoại hết thời gian. |\n| PONG tốt, giao diện máy chủ không cập nhật | So bản tin mới nhất tại ESP32 và thời điểm máy chủ nhận. Kiểm tra đúng trạm, địa chỉ dịch vụ, phiên WebSocket và log ứng dụng. Nếu máy chủ đã nhận, kiểm tra bộ lọc thời gian và giao diện. |\n| Gõ chữ được nhưng nói không được | Xem có nhận giọng nói và bản chép lời đúng kênh không. Nếu không có chữ, kiểm tra micro, VAD và STT. Nếu đã có câu trả lời chữ, kiểm tra TTS, đường phát và âm lượng. |\n| Trợ lý trò chuyện được nhưng không đọc trạm | Kiểm tra tool MCP được công bố, quyền gọi, lỗi schema và kết quả thực tế. Nếu chỉ có câu trả lời từ tài liệu, nói rõ chưa lấy được dữ liệu trực tiếp. |",
+      "table_id": "AI_FAULT_DIAGNOSIS_GUIDE.md:29"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 8. Mẫu hội thoại và tiêu chí kết thúc",
+      "text": "Với giọng nói, trả lời ngắn theo thứ tự **ý nghĩa → điều đã biết → bước kế tiếp → một câu hỏi**. Khi nhận câu trả lời mới, bỏ qua bước đã xác nhận. Các tình huống dưới đây là ví dụ, không phải kết quả đo trực tiếp.\n\n**Người dùng:** “Mã 4099 là hư cảm biến hả?”\n\n**AI:** “4099 là mã 0x1003. Trên BKIT, trạm ghi nhận nhiều lần trao đổi RS485 lỗi liên tiếp. Cảm biến vẫn có thể trả lời nhưng dữ liệu bị lỗi. Đèn nguồn cảm biến hiện có sáng không?”\n\n**Người dùng:** “Có, hôm qua mình mới đổi địa chỉ sang 7.”\n\n**AI nếu vừa đọc được Slave ID 1 trên CH15:** “CH15 đang hỏi địa chỉ 1, còn cảm biến bạn vừa đặt là 7. Hai địa chỉ khác nhau có thể giải thích việc mất liên lạc. Bạn muốn mình gửi đề xuất đổi riêng Slave ID của CH15 sang 7 để duyệt tại trạm không?”\n\n**Người dùng:** “Nhiệt độ còn 39 độ, sao trạm vẫn báo?”\n\n**AI nếu đã xác nhận ngưỡng 40 °C và hysteresis 2 °C:** “Sau khi vượt 40 độ, kênh phải giảm về 38 độ hoặc thấp hơn mới thoát cảnh báo cao. Nếu đã xuống mức đó, mình sẽ kiểm tra thêm các kênh khác và mã còn lưu trong trạm.”\n\n**Người dùng:** “Vừa xóa lỗi mà nó lại hiện.”"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 8. Mẫu hội thoại và tiêu chí kết thúc",
+      "text": "**AI:** “Xóa danh sách không xử lý nguyên nhân. Mình cần đối chiếu mẫu mới và kiểm tra trạm có đang chạy mô phỏng lỗi hay không. Mã nào vừa xuất hiện lại?”"
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 8. Mẫu hội thoại và tiêu chí kết thúc > Kết luận ca chẩn đoán",
+      "text": "- **Đã xác minh phục hồi** khi chức năng từng lỗi hoạt động lại qua nhiều chu kỳ phù hợp. Kiểm tra riêng mẫu đo, cảnh báo, bản ghi hoặc phản hồi thoại tùy triệu chứng.\n- **Tạm ổn, cần theo dõi** khi chỉ có một mẫu tốt, lỗi chập chờn hoặc còn mã chung chưa xác định nguồn. Nêu bằng chứng còn thiếu.\n- **Chuyển kỹ thuật viên** khi có nguy cơ an toàn, dữ liệu có thể mất, cần can thiệp phần cứng hoặc lỗi lặp lại dù cấu hình đã khớp. Bàn giao model, firmware, trạm/kênh, thời điểm và múi giờ, mã gốc, trạng thái, mẫu gần nhất, thao tác trước lỗi, kết quả từng bước và tình trạng mô phỏng. Loại bỏ PIN, mật khẩu và khóa truy cập khỏi log."
+    },
+    {
+      "source": "AI_FAULT_DIAGNOSIS_GUIDE.md",
+      "heading": "AI Fault Diagnosis Guide — Chẩn đoán sự cố Datalogger BKIT và trợ lý giọng nói > 9. Nguồn và phạm vi sử dụng",
+      "text": "- **Hành vi BKIT** — [Mã lỗi](../src/services/fault_codes.h), [bảng mô tả và quản lý cờ](../src/services/fault_manager.c), [giao thức](../src/services/com_protocol.h), [xử lý lệnh và LCD](../src/app/app_fsm.c), [lấy mẫu, cảnh báo và Flash](../src/services/channel_manager.c), [driver RS485](../src/bsp/bsp_rs485_zephyr.c), [khả năng kênh](../src/services/channel_hw_caps.c), [cấu hình UART](../app.overlay). Khi cập nhật firmware, kiểm tra lại các điều kiện sinh mã và phản hồi.\n- **Tài liệu đồ án do người dùng cung cấp** — `note.md`, mục 2–3, dùng để phân biệt kiến trúc mục tiêu với nguyên mẫu triển khai và đường thoại AI.\n- **Tài liệu thiết bị do người dùng cung cấp** — `HuongDanDatalogger_ABC2509_v250602_TT10.docx`, mục 6.3.2, 8 và 9. Áp dụng cách kiểm tra từng ngõ vào, hiệu chuẩn, đường truyền và tình trạng máy chủ. Các phím test, chức năng chuyên dụng và sơ đồ đấu của ABC2509 chỉ dành cho đúng thiết bị.\n- **Tài liệu hãng và tổ chức tiêu chuẩn** — Liên kết tại §5.1, §5.2 và §6. Dùng để chọn phép kiểm tra. Thông số riêng của cảm biến phải lấy từ datasheet đúng model và cấu hình hiện trường."
+    }
+  ]
+}

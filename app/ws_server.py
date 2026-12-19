@@ -7,6 +7,7 @@ import uuid
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.llm import chat_with_memory
+from app.turn import last_metrics, voice_output
 from app.mcp_client import DeviceMCPClient, MCPCallError
 from app.opus_codec import OpusDecoder
 from app.runtime import ActiveSession, session_registry
@@ -399,7 +400,14 @@ async def datalogger_host_ws_endpoint(websocket: WebSocket) -> None:
             }
         )
 
-    async def _run_chat_with_mcp(turn_id: int, text: str) -> tuple[str, int]:
+    async def _run_chat_with_mcp(turn_id: int, text: str, spoken: bool) -> tuple[str, int]:
+        token = voice_output.set(spoken)
+        try:
+            return await _chat_after_discovery(turn_id, text)
+        finally:
+            voice_output.reset(token)
+
+    async def _chat_after_discovery(turn_id: int, text: str) -> tuple[str, int]:
         if discovery_task is not None and not discovery_task.done():
             try:
                 await asyncio.wait_for(asyncio.shield(discovery_task), timeout=5.0)
@@ -476,7 +484,8 @@ async def datalogger_host_ws_endpoint(websocket: WebSocket) -> None:
                         }
                     )
 
-                    reply, history_len = await _run_chat_with_mcp(turn_id, text)
+                    reply, history_len = await _run_chat_with_mcp(turn_id, text, True)
+                    active_session.last_metrics = last_metrics.get() or {}
                     active_session.last_reply = reply
                     active_session.turn_count += 1
                     active_session.touch()
@@ -552,7 +561,8 @@ async def datalogger_host_ws_endpoint(websocket: WebSocket) -> None:
                 session_id=session_id,
                 device_id=device_id or "unknown",
             )
-            reply, history_len = await _run_chat_with_mcp(turn_id, text)
+            reply, history_len = await _run_chat_with_mcp(turn_id, text, reply_tts)
+            active_session.last_metrics = last_metrics.get() or {}
             active_session.last_reply = reply
             active_session.turn_count += 1
             active_session.touch()

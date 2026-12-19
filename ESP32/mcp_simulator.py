@@ -1,8 +1,84 @@
 from dataclasses import dataclass, field
 import json
+import math
 import random
 import time
 from typing import Any, Callable
+
+
+# Alias order follows ESP32 stm32_mcp_tools.cc and STM32 channel_config.h.
+MODES = ("disabled", "adc adc_single", "din digital_in", "pulse pulse_counter pulse_count", "dout output out_control",
+         "i2c", "rs485 modbus", "rs232", "uart")
+METRICS = ("none", "temp temperature", "humidity", "current current_4_20ma", "voltage volt", "ph",
+           "soil soil_moisture", "pressure", "pulse pulse_counter pulse_count", "digital digital_state")
+UNITS = ("c degc celsius", "rh %rh percent_rh", "ma milliamp", "v volt", "ph", "bar", "ppm", "raw")
+CALIB = ("none", "linear", "modbus modbus_rtu")
+DTYPES = ("int16", "uint16", "float32", "int32", "uint32")
+SWAPS = ("abcd", "cdab", "badc", "dcba")
+UNIT_ALIASES = " ".join(UNITS).split()
+
+
+def enum_fields(key, value, groups):
+    for index, group in enumerate(groups):
+        if str(value).lower() in group.split():
+            return {key: index, key + "_name": group.split()[0]}
+    raise ValueError("Invalid " + key)
+
+
+def number(value):
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError("Expected finite number")
+    return result
+
+
+def channel_config(args):
+    ch = args["channel_id"]
+    mode = enum_fields("interface_mode", args.get("interface_mode", "adc"), MODES)
+    allowed = ({1} if ch <= 7 else {2, 3} if ch <= 9 else {2} if ch <= 11 else
+               {4} if ch <= 14 else {15: {6}, 16: {7}, 17: {5}}[ch])
+    if mode["interface_mode"] not in allowed | {0}:
+        raise ValueError("Unsupported interface_mode for channel")
+    calib = args.get("calib_type", "auto").lower()
+    if calib == "auto":
+        calib = {1: "linear", 6: "modbus"}.get(mode["interface_mode"], "none")
+    cfg = {"channel_id": ch, "is_enabled": args.get("is_enabled", True),
+           "sample_interval_ms": args.get("sample_interval_ms", 1000),
+           **mode, **enum_fields("metric_type", args.get("metric_type", "voltage"), METRICS),
+           **enum_fields("unit_type", args.get("unit_type", "v"), UNITS),
+           **enum_fields("calib_type", calib, CALIB)}
+    for key in ("alarm_low", "alarm_high", "alarm_hysteresis"):
+        cfg[key] = number(args.get(key, 0))
+    if cfg["calib_type"] == 2:
+        cfg["modbus"] = {
+            "slave_id": args.get("modbus_slave_id", 1), "function_code": args.get("modbus_fc", 3),
+            "register_addr": args.get("modbus_reg_addr", 0), "reg_count": args.get("modbus_reg_count", 1),
+            **enum_fields("data_type", args.get("modbus_data_type", "int16"), DTYPES),
+            **enum_fields("byte_swap_mode", args.get("modbus_byte_swap", "abcd"), SWAPS),
+            "scale_factor": number(args.get("modbus_scale", 1))}
+        mb = cfg["modbus"]
+        mb["byte_swap_name"] = mb.pop("byte_swap_mode_name")
+    else:
+        cfg["adc"] = {"scale_a": number(args.get("scale_a", 1)), "offset_b": number(args.get("offset_b", 0)),
+                      "raw_min_mv": 0, "raw_max_mv": 3300}
+    return cfg
+
+
+def profile_channels(profile):
+    if profile not in ("bkit", "water"):
+        raise ValueError("Expected bkit or water")
+    configs = {1: channel_config(dict(channel_id=1, metric_type="temperature", unit_type="c", scale_a=100))}
+    if profile == "water":
+        # Synthetic external sensors, not the BKIT wiring or additional writable firmware enums.
+        for ch, metric, unit, name in [(2, "humidity", "%rh", "Độ ẩm"), (3, "ph", "ph", "pH nước"),
+                                       (5, "TSS", "mg/L", "Chất rắn lơ lửng"), (6, "flow", "m³/h", "Lưu lượng")]:
+            if ch < 5:
+                cfg = channel_config(dict(channel_id=ch, metric_type=metric, unit_type=unit))
+            else:
+                cfg = channel_config(dict(channel_id=ch, metric_type="none", unit_type="raw"))
+                cfg.update(custom_metric=metric, custom_unit=unit)
+            configs[ch] = dict(cfg, channel_name=name)
+    return configs
 
 
 SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
@@ -74,7 +150,7 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "stm32_read_sensors",
-        "description": "Read real-time temperature, humidity, power supply, and industrial analog/RS485 sensor channels from STM32F407 Datalogger (Zephyr)",
+        "description": "Read all active sensor channels and their latest values, including pH, temperature and industrial sensors.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
@@ -105,9 +181,6 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
                         "flush_config_nvs",
                         "set_output",
                         "get_output_state",
-                        "start_log",
-                        "stop_log",
-                        "set_interval",
                     ],
                 },
                 "param_int": {"type": "integer", "minimum": 0, "maximum": 65535},
@@ -130,16 +203,16 @@ SIMULATED_MCP_TOOLS: list[dict[str, Any]] = [
                 "interface_mode": {"type": "string"},
                 "sample_interval_ms": {"type": "integer", "minimum": 50, "maximum": 60000},
                 "metric_type": {"type": "string"},
-                "unit_type": {"type": "string"},
+                "unit_type": {"type": "string", "enum": UNIT_ALIASES},
                 "calib_type": {"type": "string"},
                 "scale_a": {"type": "string"},
                 "offset_b": {"type": "string"},
-                "modbus_slave_id": {"type": "integer"},
+                "modbus_slave_id": {"type": "integer", "minimum": 1, "maximum": 247},
                 "modbus_fc": {"type": "integer", "enum": [3, 4]},
-                "modbus_reg_addr": {"type": "integer"},
+                "modbus_reg_addr": {"type": "integer", "minimum": 0, "maximum": 65535},
                 "modbus_reg_count": {"type": "integer", "enum": [1, 2]},
-                "modbus_data_type": {"type": "integer"},
-                "modbus_byte_swap": {"type": "integer"},
+                "modbus_data_type": {"type": "string"},
+                "modbus_byte_swap": {"type": "string"},
                 "modbus_scale": {"type": "string"},
                 "alarm_low": {"type": "string"},
                 "alarm_high": {"type": "string"},
@@ -179,7 +252,11 @@ class ESP32MCPSimulator:
     """Simulated ESP32-S3 + STM32F407 Datalogger (Zephyr) state and MCP JSON-RPC responder."""
 
     log: Callable[[str], None] = print
-    started_at: float = field(default_factory=time.monotonic)
+    profile: str = "bkit"
+    seed: int | None = None
+    clock: Callable[[], float] = time.monotonic
+    started_at: float = field(init=False)
+    online: bool = True
     state: dict[str, Any] = field(
         default_factory=lambda: {
             # ESP32-S3 Board
@@ -211,26 +288,32 @@ class ESP32MCPSimulator:
             "pin": "0000",
             "outputs": {12: False, 13: False, 14: False},
             "last_proposal": None,
-            "channels_config": {
-                1: {
-                    "channel_id": 1,
-                    "is_enabled": True,
-                    "interface_mode": "adc",
-                    "sample_interval_ms": 1000,
-                    "metric_type": "temperature",
-                    "unit_type": "C",
-                    "calib_type": "linear",
-                    "adc": {"scale_a": "100.0", "offset_b": "0.0"},
-                    "alarm_low": "0.0",
-                    "alarm_high": "50.0",
-                    "alarm_hysteresis": "1.0",
-                }
-            },
         }
     )
 
+    def __post_init__(self):
+        self.started_at = self.clock()
+        self.rng = random.Random(self.seed)
+        self.state.setdefault("channels_config", profile_channels(self.profile))
+        self.state.setdefault("sensor_sources", {1: "temp_c"} if self.profile == "bkit" else
+                              {1: "temp_c", 2: "humidity_pct", 3: "ph", 5: "tss_mgl", 6: "flow_m3h"})
+        self._samples = {}
+        self._seq = 0
+        self._events = []
+
+    def _apply(self, config):
+        ch = config["channel_id"]
+        previous = self.state["channels_config"].get(ch, {})
+        if previous.get("channel_name") and all(previous[k] == config[k] for k in ("metric_type", "unit_type")):
+            for field in ("channel_name", "custom_metric", "custom_unit"):
+                if field in previous:
+                    config[field] = previous[field]
+        self.state["channels_config"][ch] = config
+        self._samples.pop(ch, None)
+        self.state["config_version"] += 1
+
     def _uptime_s(self) -> int:
-        return int(time.monotonic() - self.started_at)
+        return int(self.clock() - self.started_at)
 
     def format_state_summary(self) -> str:
         s = self.state
@@ -238,82 +321,94 @@ class ESP32MCPSimulator:
             f"Board(vol={s['volume']}%, bright={s['brightness']}%, mute={s['muted']}, "
             f"theme={s['theme']}, sleep={s['sleep_mode']}, bat={s['battery_pct']}%, "
             f"wifi={s['wifi_ssid']} {s['wifi_rssi']}dBm) | "
-            f"STM32(T={s['temp_c']}C, H={s['humidity_pct']}%, V={s['supply_voltage_v']}V, "
-            f"pH={s['ph']}, TSS={s['tss_mgl']}mg/L, Flow={s['flow_m3h']}m3/h, "
-            f"log={s['logging_active']}/{s['interval_s']}s, records={s['records_stored']}, "
-            f"faults={s['faults']})"
+            f"STM32(profile={self.profile}, online={self.online}, "
+            f"active={[ch for ch, cfg in s['channels_config'].items() if cfg['is_enabled']]}, "
+            f"log={s['logging_active']}, faults={s['faults']})"
         )
 
-    def toggle_simulated_fault(self) -> tuple[bool, dict[str, Any]]:
-        """Toggle a simulated RS485/UART fault and return (fault_active, recovery_payload)."""
-        if self.state["faults"]:
-            self.state["faults"] = []
-            self.state["rs485_ok"] = True
-            self.log("[ESP32 STATE] Đã xóa lỗi giả lập STM32 (rs485_ok=True, faults=[])")
-            return False, {}
-
-        self.state["faults"] = [
-            {
-                "code": "E04_RS485_TIMEOUT",
-                "severity": "warning",
-                "detail": "Không nhận được phản hồi RS485 trên USART3 (PC10/PC11)",
-            }
-        ]
-        self.state["rs485_ok"] = False
-        self.log("[ESP32 STATE] Đã chèn lỗi giả lập STM32: E04_RS485_TIMEOUT")
-        return True, {"stm32_recovery": "STM32 UART/RS485 timeout, đang phục hồi kết nối"}
-
-    def resolve_pending_proposal(self, accepted: bool) -> dict[str, Any] | None:
-        """Simulate ENTER (accepted=True) or BACK (accepted=False) for pending 0x13 proposal."""
-        proposal = self.state.get("last_proposal")
-        if not isinstance(proposal, dict) or proposal.get("status") != "PENDING":
-            self.log("[ESP32 STATE] Không có proposal 0x13 nào đang chờ xác nhận.")
-            return None
-        ch_id = int(proposal["channel_id"])
-        seq_id = int(self.state.get("config_version", 1)) + 20
-        if accepted:
-            self.state["channels_config"][ch_id] = proposal["config"]
-            self.state["config_version"] += 1
-            proposal["status"] = "ACCEPTED"
-            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal ACCEPTED (0x93)")
-        else:
-            proposal["status"] = "REJECTED"
-            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal REJECTED (0x93)")
-        return {
-            "stm32_proposal_result": {
-                "channel_id": ch_id,
-                "sequence_id": seq_id,
-                "accepted": accepted,
-                "status_code": 0 if accepted else 1,
-                "message": "ACCEPTED" if accepted else "REJECTED",
-            }
-        }
-
-    def _sample_live_sensors(self) -> dict[str, Any]:
-        """Apply slight realistic drift to simulated STM32 telemetry on each read."""
+    def toggle_simulated_fault(self):
+        # Sensor bus timeout does not disconnect the ESP32-to-STM32 link.
         s = self.state
-        s["temp_c"] = round(max(15.0, min(60.0, s["temp_c"] + random.uniform(-0.2, 0.2))), 1)
-        s["humidity_pct"] = round(max(20.0, min(95.0, s["humidity_pct"] + random.uniform(-0.3, 0.3))), 1)
-        s["ph"] = round(max(4.0, min(10.0, s["ph"] + random.uniform(-0.03, 0.03))), 2)
-        s["tss_mgl"] = round(max(0.0, s["tss_mgl"] + random.uniform(-0.4, 0.4)), 1)
-        s["flow_m3h"] = round(max(0.0, s["flow_m3h"] + random.uniform(-0.5, 0.5)), 1)
-        if s["logging_active"]:
-            s["records_stored"] += 1
-        return {
-            "temperature_c": s["temp_c"],
-            "humidity_pct": s["humidity_pct"],
-            "supply_voltage_v": s["supply_voltage_v"],
-            "channels": {
-                "pH": s["ph"],
-                "TSS_mgL": s["tss_mgl"],
-                "Flow_m3h": s["flow_m3h"],
-            },
-            "rs485_ok": s["rs485_ok"],
-            "logging_active": s["logging_active"],
-            "interval_s": s["interval_s"],
-            "records_stored": s["records_stored"],
-            "uptime_s": self._uptime_s(),
-        }
+        active = not any(f.get("code") == 0x1003 for f in s["faults"])
+        s["faults"] = [f for f in s["faults"] if f.get("code") != 0x1003]
+        if active:
+            s["faults"].append({"code": 0x1003, "code_hex": "0x1003", "severity": "WARNING"})
+        s["rs485_ok"] = not active
+        self.log(f"[ESP32 STATE] FAULT_SENSOR_TIMEOUT={active}")
+        return active, {}
+
+    def _expire(self):
+        p = self.state["last_proposal"]
+        if p and p["status"] == "PENDING" and self.clock() >= p["deadline"]:
+            self._events.append(self._finish(p, "TIMEOUT", 0x16))
+
+    def poll_event(self):
+        self._expire()
+        if self.online and self._events:
+            return self._events.pop(0)
+        return None
+
+    def _finish(self, proposal, status, code):
+        proposal.update(status=status, status_code=code)
+        if code == 0:
+            self._apply(proposal["config"])
+        return {"stm32_proposal_result": {
+            "channel_id": proposal["channel_id"], "sequence_id": proposal["sequence_id"],
+            "accepted": code == 0, "status_code": code, "message": status}}
+
+    def resolve_pending_proposal(self, accepted: bool):
+        self._expire()
+        if not self.online:
+            return None
+        p = self.state["last_proposal"]
+        if not p or p["status"] != "PENDING":
+            return self.poll_event()
+        return self._finish(p, "ACCEPTED" if accepted else "REJECTED", 0 if accepted else 0x15)
+
+    def _sample(self, ch, cfg):
+        s = self.state
+        if ch == 15 and not s["rs485_ok"]:
+            return 3, 0
+        if cfg["interface_mode_name"] == "dout":
+            return 1, int(s["outputs"][ch])
+        source = s["sensor_sources"].get(ch)
+        if not source or source not in s:
+            return 3, 0  # no connected sensor in this scenario
+        now = self.clock()
+        cached = self._samples.get(ch)
+        if cached and now - cached[0] < cfg["sample_interval_ms"] / 1000:
+            return 1, cached[1]
+        value = number(s[source])
+        if ch == 1:
+            adc = cfg.get("adc", {})
+            value = (value + self.rng.uniform(-0.2, 0.2)) / 100
+            value = value * adc.get("scale_a", 1) + adc.get("offset_b", 0)
+        elif self.profile == "water" and ch in (2, 3, 5, 6):
+            if not cfg.get("channel_name"):
+                return 3, 0
+            value += self.rng.uniform(-0.02, 0.02)
+        value = round(value, 3)
+        self._samples[ch] = (now, value)
+        return 1, value
+
+    def _sample_live_sensors(self):
+        s = self.state
+        rows = []
+        for ch, cfg in sorted(s["channels_config"].items()):
+            if cfg["is_enabled"]:
+                status, value = self._sample(ch, cfg)
+                rows.append({"channel_id": ch, "status": status, "value": value})
+        values = {r["channel_id"]: r["value"] for r in rows}
+        data = {"link_state": 3, "timestamp_sec": self._uptime_s(), "logging_state": int(s["logging_active"]),
+                "active_channel_count": len(rows), "active_fault_count": len(s["faults"]),
+                "temperature": values.get(1, 0), "humidity": 0, "current_loop_mA": values.get(4, 0),
+                "channels": rows, "faults": s["faults"]}
+        p = s["last_proposal"]
+        if p:
+            data["last_proposal"] = {"channel_id": p["channel_id"], "sequence_id": p["sequence_id"],
+                                     "pending": p["status"] == "PENDING", "accepted": p["status"] == "ACCEPTED",
+                                     "message": p["status"], "status_code": p.get("status_code", 0)}
+        return data
 
     def handle_request(self, payload: dict[str, Any]) -> dict[str, Any] | None:
         """Process incoming JSON-RPC 2.0 MCP request from server and return response payload."""
@@ -349,12 +444,14 @@ class ESP32MCPSimulator:
 
         if method == "tools/call":
             tool_name = str(params.get("name", ""))
-            args = params.get("arguments") or {}
-            self.log(
-                f"\n[ESP32 MCP <-] tools/call (id={req_id}) name={tool_name} "
-                f"args={json.dumps(args, ensure_ascii=False)}"
-            )
-            out, is_error = self._dispatch_tool(tool_name, args)
+            args = params.get("arguments", {})
+            self._expire()
+            self.log(f"[ESP32 MCP <-] tools/call (id={req_id}) name={tool_name}")
+            try:
+                self._validate(tool_name, args)
+                out, is_error = self._dispatch_tool(tool_name, args)
+            except (TypeError, ValueError, OverflowError) as exc:
+                out, is_error = str(exc), True
             out_text = out if isinstance(out, str) else json.dumps(out, ensure_ascii=False)
             self.log(f"[ESP32 MCP ->] result (id={req_id}, isError={is_error}): {out_text}")
             return {
@@ -372,6 +469,24 @@ class ESP32MCPSimulator:
             "id": req_id,
             "error": {"code": -32601, "message": f"Method not found: {method}"},
         }
+
+    @staticmethod
+    def _validate(name, args):
+        tool = next((t for t in SIMULATED_MCP_TOOLS if t["name"] == name), None)
+        if not tool or not isinstance(args, dict):
+            raise ValueError("Unknown tool or invalid arguments")
+        schema = tool["inputSchema"]
+        for key in schema.get("required", []):
+            if key not in args:
+                raise ValueError("Missing " + key)
+        for key, value in args.items():
+            prop = schema.get("properties", {}).get(key)
+            if not prop or type(value) != {"integer": int, "string": str, "boolean": bool}.get(prop["type"]):
+                raise ValueError("Invalid field " + key)
+            if "enum" in prop and (value.lower() if key == "unit_type" else value) not in prop["enum"]:
+                raise ValueError("Invalid " + key)
+            if type(value) is int and not prop.get("minimum", value) <= value <= prop.get("maximum", value):
+                raise ValueError("Out of range " + key)
 
     def _dispatch_tool(self, tool_name: str, args: dict[str, Any]) -> tuple[Any, bool]:
         s = self.state
@@ -435,88 +550,46 @@ class ESP32MCPSimulator:
             self.log("[ESP32 STATE] wifi_reconfig_pending=True (giả lập vào chế độ cấu hình Wi-Fi AP)")
             return {"ok": True, "status": "entering_wifi_config_ap"}, False
 
+        self._seq = (self._seq + 1) % 256
+        if not self.online:
+            if tool_name == "stm32_read_sensors":
+                return {"link_state": 5, "active_channel_count": 0, "channels": []}, False
+            return {"success": False, "status": 6, "result_msg": "STM32 offline"}, True
         if tool_name == "stm32_read_sensors":
-            data = self._sample_live_sensors()
-            self.log(
-                f"[ESP32 STATE] STM32 telemetry: T={data['temperature_c']}C, "
-                f"H={data['humidity_pct']}%, pH={data['channels']['pH']}, "
-                f"TSS={data['channels']['TSS_mgL']}mg/L, Flow={data['channels']['Flow_m3h']}m3/h"
-            )
-            return data, False
+            return self._sample_live_sensors(), False
 
         if tool_name == "stm32_get_faults":
-            return {"fault_count": len(s["faults"]), "faults": s["faults"], "rs485_ok": s["rs485_ok"]}, False
+            return {"fault_count": len(s["faults"]), "faults": s["faults"]}, False
 
         if tool_name == "stm32_config_channel":
-            ch_id = int(args.get("channel_id", 0))
-            if ch_id < 1 or ch_id > 17:
-                return f"Invalid channel_id: {ch_id} (allowed 1..17)", True
-            apply_mode = str(args.get("apply_mode", "proposal")).strip().lower()
-            interface_mode = str(args.get("interface_mode", "adc")).strip().lower()
-            cfg = {
-                "channel_id": ch_id,
-                "is_enabled": bool(args.get("is_enabled", True)),
-                "interface_mode": interface_mode,
-                "sample_interval_ms": max(50, min(60000, int(args.get("sample_interval_ms", 1000)))),
-                "metric_type": str(args.get("metric_type", "voltage")),
-                "unit_type": str(args.get("unit_type", "V")),
-                "calib_type": str(args.get("calib_type", "auto")),
-                "alarm_low": str(args.get("alarm_low", "0.0")),
-                "alarm_high": str(args.get("alarm_high", "0.0")),
-                "alarm_hysteresis": str(args.get("alarm_hysteresis", "0.0")),
-            }
-            if interface_mode == "rs485":
-                cfg["modbus"] = {
-                    "slave_id": int(args.get("modbus_slave_id", 1)),
-                    "function_code": int(args.get("modbus_fc", 3)),
-                    "register_addr": int(args.get("modbus_reg_addr", 0)),
-                    "reg_count": int(args.get("modbus_reg_count", 1)),
-                    "data_type": int(args.get("modbus_data_type", 0)),
-                    "byte_swap_mode": int(args.get("modbus_byte_swap", 0)),
-                    "scale_factor": str(args.get("modbus_scale", "1.0")),
-                }
+            ch_id = args["channel_id"]
+            mode = args.get("apply_mode", "proposal")
+            p = s["last_proposal"]
+            if p and p["status"] == "PENDING":
+                return {"success": False, "status": 4, "result_code": 6, "error": "Busy"}, True
+            cfg = channel_config(args)
+            if ch_id in (7, 8) and cfg["is_enabled"] and s["channels_config"].get(15-ch_id, {}).get("is_enabled"):
+                return {"success": False, "result_code": 0x10, "error": "PA5 pin conflict"}, True
+            reply = {"success": True, "apply_mode": mode, "channel_id": ch_id, "sequence_id": self._seq,
+                     "pending_confirmation": mode == "proposal", "applied": mode == "direct"}
+            if mode == "direct":
+                self._apply(cfg)
+                reply.update(status=3, result_code=0, result_msg="Applied", nvs_flushed=args.get("flush_nvs", True))
             else:
-                cfg["adc"] = {
-                    "scale_a": str(args.get("scale_a", "1.0")),
-                    "offset_b": str(args.get("offset_b", "0.0")),
-                }
-
-            if apply_mode == "direct":
-                s["channels_config"][ch_id] = cfg
-                s["config_version"] += 1
-                self.log(f"[ESP32 STATE] STM32 CH{ch_id} applied directly (0x10)")
-                return {
-                    "success": True,
-                    "applied": True,
-                    "pending_confirmation": False,
-                    "channel_id": ch_id,
-                    "flush_nvs": bool(args.get("flush_nvs", True)),
-                    "config": cfg,
-                }, False
-
-            s["last_proposal"] = {"channel_id": ch_id, "status": "PENDING", "config": cfg}
-            self.log(f"[ESP32 STATE] STM32 CH{ch_id} proposal sent to LCD (0x13, pending ENTER/BACK)")
-            return {
-                "success": True,
-                "applied": False,
-                "pending_confirmation": True,
-                "channel_id": ch_id,
-                "message": "Proposal displayed on STM32 LCD; waiting for ENTER/BACK confirmation (up to 60s).",
-            }, False
+                s["last_proposal"] = {"channel_id": ch_id, "status": "PENDING", "config": cfg,
+                                      "sequence_id": self._seq, "deadline": self.clock() + 60}
+                reply.update(status_code=0, message="Proposal sent to STM32 LCD. Waiting up to 60s for ENTER or BACK.")
+            return reply, False
 
         if tool_name == "stm32_get_channel_config":
-            ch_id = int(args.get("channel_id", 0))
-            if ch_id < 1 or ch_id > 18:
-                return f"Invalid channel_id: {ch_id}", True
+            ch_id = args["channel_id"]
             cfg = s["channels_config"].get(ch_id)
-            if cfg is None:
-                return {
-                    "channel_id": ch_id,
-                    "is_enabled": False,
-                    "interface_mode": "disabled",
-                    "sample_interval_ms": 1000,
-                }, False
-            return cfg, False
+            if not cfg:
+                cfg = {"channel_id": ch_id, "is_enabled": False, "interface_mode": 0,
+                       "interface_mode_name": "disabled", "sample_interval_ms": 0, "metric_type": 0,
+                       "metric_type_name": "none", "unit_type": 0, "unit_type_name": "c",
+                       "calib_type": 0, "calib_type_name": "none"}
+            return dict(cfg, success=True, sequence_id=self._seq), False
 
         if tool_name == "stm32_set_pin":
             current_pin = str(args.get("current_pin", ""))
@@ -527,33 +600,28 @@ class ESP32MCPSimulator:
                 return {"success": False, "error": "new_pin must be 4-6 digits"}, True
             s["pin"] = new_pin
             self.log("[ESP32 STATE] STM32 menu PIN updated")
-            return {"success": True, "source": 1, "status": 0}, False
+            return {"success": True, "sequence_id": self._seq, "status": 2,
+                    "result_code": 0, "result_msg": "PIN updated"}, False
 
         if tool_name == "stm32_control_datalogger":
             action = str(args.get("action", "")).strip().lower()
-            extra: dict[str, Any] = {}
+            ch_id = args.get("param_int", 0)
+            resp = {"success": True, "sequence_id": self._seq, "status": 2, "result_code": 0, "result_msg": "OK"}
             if action == "ping":
-                self.log("[ESP32 STATE] STM32 ping OK")
+                resp["result_msg"] = "PONG"
             elif action == "read_channel":
-                ch_id = int(args.get("param_int", 1))
-                extra = {"channel_id": ch_id, "status": 1, "value": s["temp_c"] if ch_id == 1 else 0.0}
-            elif action == "start_log":
-                s["logging_active"] = True
-                self.log("[ESP32 STATE] STM32 logging_active: True")
-            elif action == "stop_log":
-                s["logging_active"] = False
-                self.log("[ESP32 STATE] STM32 logging_active: False")
-            elif action == "set_logging":
-                s["logging_active"] = bool(int(args.get("param_int", 1)))
-                self.log(f"[ESP32 STATE] STM32 logging_active: {s['logging_active']}")
-            elif action == "set_backlight":
-                s["stm32_backlight"] = bool(int(args.get("param_int", 1)))
-                self.log(f"[ESP32 STATE] STM32 backlight: {s['stm32_backlight']}")
-            elif action == "set_interval":
-                old_int = s["interval_s"]
-                new_int = max(1, int(args.get("param_int", old_int)))
-                s["interval_s"] = new_int
-                self.log(f"[ESP32 STATE] STM32 interval_s: {old_int}s -> {new_int}s")
+                cfg = s["channels_config"].get(ch_id)
+                if not cfg or not cfg["is_enabled"]:
+                    return "No active channel", True
+                status, value = self._sample(ch_id, cfg)
+                resp.update(result_code=status, result_msg=f"CH{ch_id}={value:.2f} ST={status}")
+            elif action in ("set_logging", "set_backlight"):
+                if ch_id not in (0, 1):
+                    return "Expected 0 or 1", True
+                if action == "set_logging":
+                    interval = number(args.get("param_float", 0))
+                    s["interval_s"] = int(interval) / 1000 if interval > 0 else 1
+                s["logging_active" if action == "set_logging" else "stm32_backlight"] = bool(ch_id)
             elif action == "clear_faults":
                 s["faults"] = []
                 s["rs485_ok"] = True
@@ -567,57 +635,45 @@ class ESP32MCPSimulator:
                     s["faults"].append({"code": code, "code_hex": hex(code), "severity": "CRITICAL"})
             elif action == "reset_mcu":
                 s["mcu_reset_count"] += 1
+                s["last_proposal"] = None
+                self.started_at = self.clock()
+                self._samples.clear()
                 s["faults"] = []
                 s["rs485_ok"] = True
                 self.log(f"[ESP32 STATE] STM32 reset_mcu executed (count={s['mcu_reset_count']})")
             elif action == "disable_channel":
                 ch_id = int(args.get("param_int", 0))
-                if ch_id == 18:
-                    return "Cannot disable CH18 (ESP32 UART link)", True
+                if not 1 <= ch_id <= 17:
+                    return "Invalid or reserved channel", True
                 if ch_id in s["channels_config"]:
                     s["channels_config"][ch_id]["is_enabled"] = False
                 s["config_version"] += 1
             elif action == "get_channel_config":
-                ch_id = int(args.get("param_int", 1))
-                extra = {"channel_id": ch_id, "config": s["channels_config"].get(ch_id)}
+                if not 1 <= ch_id <= 18:
+                    return "Invalid channel", True
+                resp["result_msg"] = f"CH{ch_id} CONFIG"
             elif action == "factory_reset":
-                s["channels_config"] = {}
+                s["channels_config"] = profile_channels("bkit")
+                s["last_proposal"] = None
+                self._samples.clear()
                 s["config_version"] += 1
             elif action == "get_config_version":
-                extra = {
-                    "config_version": s["config_version"],
-                    "active_channels_count": sum(
-                        1 for c in s["channels_config"].values() if c.get("is_enabled")
-                    ),
-                }
+                count = sum(c["is_enabled"] for c in s["channels_config"].values())
+                version = s["config_version"]
+                resp.update(result_code=version, result_msg=f"VER={version} ACT={count} DIRTY=0")
             elif action == "flush_config_nvs":
-                extra = {"flushed": True}
-            elif action == "set_output":
-                ch_id = int(args.get("param_int", 12))
-                if ch_id not in (12, 13, 14):
-                    return f"Invalid output channel_id: {ch_id}", True
-                val_str = str(args.get("param_str", "0")).strip().lower()
-                s["outputs"][ch_id] = val_str in ("1", "on", "true")
-                extra = {"channel_id": ch_id, "state": s["outputs"][ch_id]}
-            elif action == "get_output_state":
-                ch_id = int(args.get("param_int", 12))
-                if ch_id not in (12, 13, 14):
-                    return f"Invalid output channel_id: {ch_id}", True
-                extra = {"channel_id": ch_id, "state": s["outputs"].get(ch_id, False)}
+                resp["result_msg"] = "Flushed"
+            elif action in ("set_output", "get_output_state"):
+                if ch_id not in s["outputs"]:
+                    return "Invalid output channel", True
+                if action == "set_output":
+                    s["outputs"][ch_id] = (number(args.get("param_float", 0)) > 0.5 or
+                                           args.get("param_str") in ("1", "on", "ON", "true"))
+                else:
+                    value = int(s["outputs"][ch_id])
+                    resp.update(result_code=value, result_msg=f"CH{ch_id} OUT={value}")
             else:
                 return f"Unsupported STM32 action: {action}", True
-            resp = {
-                "ok": True,
-                "status": 3,
-                "result_code": 0,
-                "action": action,
-                "logging_active": s["logging_active"],
-                "stm32_backlight": s["stm32_backlight"],
-                "interval_s": s["interval_s"],
-                "fault_count": len(s["faults"]),
-                "mcu_reset_count": s["mcu_reset_count"],
-            }
-            resp.update(extra)
             return resp, False
 
         return f"Unknown MCP tool: {tool_name}", True

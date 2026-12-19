@@ -173,3 +173,21 @@ Hệ thống hoạt động theo cơ chế **1 lượt hỏi / 1 lần kích ho�
    - `IDLE_TIMEOUT_MS=5000`: Thời gian im lặng tối đa ở chế độ `auto` trước khi tự về `IDLE`.
    - `TTS_ENABLED=true`: Bật/tắt gửi luồng âm thanh Opus (nếu đặt `false` server chỉ gửi chữ `sentence_start`).
    - `SERVER_PUBLIC_IP=auto`: Tự động lấy IP LAN theo header `Host` mà ESP32 gọi tới, hoặc điền cứng IP LAN nếu máy có nhiều card mạng ảo (VPN/Docker).
+
+
+## Kiểm thử với ESP32 giả lập
+
+Khi server đang chạy trên máy cục bộ, mở một terminal ở thư mục myserver và chọn một trong hai lệnh.
+
+~~~powershell
+.venv/Scripts/python.exe -m ESP32.main --profile bkit --seed 42
+.venv/Scripts/python.exe -m ESP32.main --profile water --seed 42
+~~~
+
+- bkit là mặc định, chỉ kích hoạt CH1 LM35 khi khởi tạo. Dùng hồ sơ này để thử hỏi dữ liệu không có, ví dụ pH.
+- water có năm kênh mô phỏng gồm CH1 nhiệt độ, CH2 độ ẩm, CH3 pH, CH5 TSS và CH6 lưu lượng. Đây là dữ liệu tổng hợp. TSS và lưu lượng không phải các enum cho phép ghi vào firmware.
+- Seed cố định chuỗi biến thiên theo lần lấy mẫu. Thời gian hỏi vẫn ảnh hưởng số mẫu và LLM có thể trả lời khác nhau.
+- Khi đang chờ, dùng s để xem trạng thái, f để bật hoặc xóa lỗi 0x1003 và o để ngắt hoặc nối lại STM32. ESP32 vẫn duy trì WebSocket khi STM32 ngoại tuyến.
+- Dùng a để mô phỏng ENTER, r để mô phỏng BACK. Sau 60 giây, đề xuất hết hạn. Nhấn Enter ở terminal chỉ để bắt đầu hoặc dừng nghe. Dùng q để thoát.
+
+Chạy bộ kiểm thử không cần API bằng lệnh `.venv/Scripts/python.exe -m pytest tests/test_simulator_contract.py -q`. Xem [kết quả WebSocket](Tai_docs/phase1_check/SIMULATOR.md).

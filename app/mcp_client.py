@@ -1,4 +1,6 @@
 import asyncio
+from app.channel_registry import ChannelRegistry, decode
+import time
 from dataclasses import dataclass, field
 import json
 import logging
@@ -172,10 +174,13 @@ class DeviceMCPClient:
         self._sanitized_to_original: dict[str, str] = {}
         self._closed: bool = False
 
+        self.registry = ChannelRegistry()
         self.is_ready: bool = False
         self.server_info: dict[str, Any] = {}
         self.stm32_degraded: bool = False
         self.last_recovery_message: str | None = None
+        self._proposal_lock = asyncio.Lock()
+        self._pending: tuple[int, int | None, float] | None = None
         self.last_proposal_result: dict[str, Any] | None = None
         self.has_unseen_proposal_result: bool = False
 
@@ -332,7 +337,52 @@ class DeviceMCPClient:
         )
         return self.tools
 
+    @property
+    def proposal_pending(self) -> bool:
+        if self._pending and time.monotonic() >= self._pending[2]:
+            self._pending = None
+        return self._pending is not None
+
     async def call_tool(
+        self, name: str, arguments: dict[str, Any] | None = None, timeout: float | None = None,
+    ) -> str:
+        original = self.resolve_original_name(name)
+        args = arguments or {}
+        if original != "stm32_config_channel":
+            invalidates = original == "stm32_control_datalogger" and args.get("action") in (
+                "disable_channel", "reset_mcu", "factory_reset"
+            )
+            epoch = self.registry.epoch
+            try:
+                text = await self._call_tool(name, arguments, timeout)
+            finally:
+                if invalidates:
+                    self.registry.clear()
+            if original == "stm32_get_channel_config" and epoch == self.registry.epoch:
+                self.registry.remember(args.get("channel_id"), decode(text))
+            return text
+        async with self._proposal_lock:
+            if self.proposal_pending:
+                raise MCPCallError("Đang chờ xác nhận cấu hình tại STM32. Không gửi chồng đề xuất.")
+            previous = self.last_proposal_result
+            try:
+                text = await self._call_tool(name, arguments, timeout)
+            finally:
+                self.registry.clear()
+            try:
+                result = json.loads(text)
+            except (ValueError, TypeError):
+                return text
+            if isinstance(result, dict) and result.get("pending_confirmation") is True:
+                ch = (arguments or {}).get("channel_id")
+                seq = result.get("sequence_id")
+                latest = self.last_proposal_result
+                if not (latest and latest is not previous and latest.get("channel_id") == ch
+                        and (seq is None or latest.get("sequence_id") == seq)):
+                    self._pending = (ch, seq, time.monotonic() + 60)
+            return text
+
+    async def _call_tool(
         self,
         name: str,
         arguments: dict[str, Any] | None = None,
@@ -363,6 +413,7 @@ class DeviceMCPClient:
         if "stm32_recovery" in payload:
             msg = str(payload["stm32_recovery"])
             self.stm32_degraded = True
+            self.registry.clear()
             self.last_recovery_message = msg
             logger.warning("Session %s | Proactive STM32 recovery alert: %s", self.session_id, msg)
             if self._on_stm32_recovery is not None:
@@ -371,7 +422,18 @@ class DeviceMCPClient:
 
         if isinstance(payload.get("stm32_proposal_result"), dict):
             result_dict = dict(payload["stm32_proposal_result"])
+            if self.proposal_pending:
+                channel, seq, _ = self._pending
+                if result_dict.get("channel_id") != channel or (
+                    seq is not None and result_dict.get("sequence_id") != seq
+                ):
+                    logger.warning("Ignoring mismatched 0x93 for session %s", self.session_id)
+                    return
+                self._pending = None
+            elif result_dict == self.last_proposal_result:
+                return
             self.last_proposal_result = result_dict
+            self.registry.clear()
             self.has_unseen_proposal_result = True
             logger.info(
                 "Session %s | Proactive STM32 0x93 proposal result: %s",
@@ -411,6 +473,7 @@ class DeviceMCPClient:
     def close(self, reason: str = "WebSocket closed") -> None:
         """Abort all in-flight MCP calls cleanly when the WebSocket closes."""
         self._closed = True
+        self.registry.clear()
         pending = list(self._pending_calls.values())
         self._pending_calls.clear()
         for fut in pending:

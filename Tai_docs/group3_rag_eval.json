@@ -1,34 +1,34 @@
 {
   "summary": {
     "total_questions": 15,
-    "rag_chunks_count": 46,
+    "rag_chunks_count": 69,
     "rag_sources": [
       "AI_CHANNEL_CONFIG_GUIDE.md",
       "DATALOGGER_ZEPHYR_MANUAL.md"
     ],
     "full_context": {
-      "passed_count": 13,
+      "passed_count": 14,
       "fact_hits": 37,
       "fact_total": 39,
-      "avg_latency_ms": 1429.7,
-      "min_latency_ms": 776.1,
-      "max_latency_ms": 4942.5,
-      "p95_latency_ms": 3267.5,
-      "avg_prompt_chars": 34259.0
+      "avg_latency_ms": 1300.9,
+      "min_latency_ms": 664.7,
+      "max_latency_ms": 4408.7,
+      "p95_latency_ms": 3151.6,
+      "avg_prompt_chars": 34349.7
     },
     "hybrid_rag": {
-      "passed_count": 12,
-      "fact_hits": 34,
+      "passed_count": 15,
+      "fact_hits": 39,
       "fact_total": 39,
-      "avg_latency_ms": 1593.5,
-      "min_latency_ms": 1087.4,
-      "max_latency_ms": 5302.9,
-      "p95_latency_ms": 2855.8,
-      "avg_rag_search_ms": 467.5,
-      "avg_top1_s_hybrid": 0.6698,
-      "min_top1_s_hybrid": 0.6055,
-      "max_top1_s_hybrid": 0.7908,
-      "avg_prompt_chars": 8970.3,
+      "avg_latency_ms": 1875.4,
+      "min_latency_ms": 1119.5,
+      "max_latency_ms": 6345.2,
+      "p95_latency_ms": 4094.1,
+      "avg_rag_search_ms": 423.4,
+      "avg_top1_s_hybrid": 0.8739,
+      "min_top1_s_hybrid": 0.6821,
+      "max_top1_s_hybrid": 0.9325,
+      "avg_prompt_chars": 9015.3,
       "prompt_reduction_pct": 73.8
     },
     "gating": {
@@ -48,7 +48,7 @@
       "expected_rag": false,
       "actual_rag": false,
       "correct": true,
-      "gate_latency_ms": 15.22,
+      "gate_latency_ms": 9.11,
       "note": "Short greeting (< 8 chars)"
     },
     {
@@ -58,7 +58,7 @@
       "expected_rag": false,
       "actual_rag": false,
       "correct": true,
-      "gate_latency_ms": 0.14,
+      "gate_latency_ms": 0.03,
       "note": "User real voice query (rec_003.wav)"
     },
     {
@@ -68,7 +68,7 @@
       "expected_rag": false,
       "actual_rag": false,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "Short board audio control"
     },
     {
@@ -78,7 +78,7 @@
       "expected_rag": false,
       "actual_rag": false,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "User real voice query (rec_005.wav)"
     },
     {
@@ -88,7 +88,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "User real voice query (rec_002.wav)"
     },
     {
@@ -98,7 +98,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.0,
       "note": "CH1 LM35 pin and default calibration"
     },
     {
@@ -108,7 +108,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "CH4 ACS712-5B & op-amp default note"
     },
     {
@@ -118,7 +118,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.01,
+      "gate_latency_ms": 0.0,
       "note": "PA5 conflict CH7/CH8 & error 0x10"
     },
     {
@@ -128,7 +128,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.01,
+      "gate_latency_ms": 0.0,
       "note": "ADC resolution and max pin voltage"
     },
     {
@@ -138,7 +138,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 13.6,
+      "gate_latency_ms": 7.49,
       "note": "Digital output channels CH12..14 & CH14 Buzzer"
     },
     {
@@ -148,7 +148,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.11,
+      "gate_latency_ms": 0.02,
       "note": "CH15 RS485 Modbus RTU 9600 & calib_type=2"
     },
     {
@@ -158,7 +158,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "CH16 RS232 & CH17 I2C driver status + 0x11"
     },
     {
@@ -208,7 +208,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.03,
+      "gate_latency_ms": 0.01,
       "note": "Keypad 74HC165 SPI1 & 30s lockout on 3 failed PIN attempts"
     },
     {
@@ -218,7 +218,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.01,
+      "gate_latency_ms": 0.0,
       "note": "Fault codes 0x1001 and 0x3002"
     },
     {
@@ -228,7 +228,7 @@
       "expected_rag": true,
       "actual_rag": true,
       "correct": true,
-      "gate_latency_ms": 0.02,
+      "gate_latency_ms": 0.01,
       "note": "PULSE_COUNTER limitation & 2-point calibration formula"
     }
   ],
@@ -239,16 +239,17 @@
       "note": "User real voice query (rec_002.wav)",
       "question": "Tôi đang có một cảm biến analog và tôi cần một chân để kết nối với STM32, hãy chỉ tôi kết nối.",
       "retrieval": {
-        "rag_search_ms": 1531.8,
+        "rag_search_ms": 835.4,
         "num_hits": 6,
-        "top1_score": 0.6703,
-        "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 0. Quy trình chuẩn cho AI (đọc trước tiên)",
-        "context_chars": 5636
+        "top1_score": 0.8787,
+        "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
+        "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.2. Ngoại vi Đo lường & Điều khiển (`CH1` đến `CH17`)",
+        "context_chars": 5906,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 2549.7,
+        "prompt_chars": 34353,
+        "latency_ms": 2612.8,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -256,11 +257,12 @@
           true
         ],
         "passed": true,
-        "reply": "Để biết chân nào phù hợp, bạn vui lòng cho tôi biết **loại tín hiệu của cảm biến** (ví dụ: áp 0-3V, dòng 4-20mA, hay nhiệt độ?) và **dải đo cụ thể** của nó.\n\nDựa trên sơ đồ phần cứng STM32F407 (BKIT) hiện có, tôi có các lựa chọn sau để bạn cân nhắc:\n\n1.  **CH1 đến CH6**: Đây là các kênh Analog thuần (ADC), phù hợp với cảm biến xuất ra điện áp từ **0 đến 3.3V**.\n    *   *Lưu ý*: CH2 đến CH5 đi qua mạch đệm Op-amp, CH6 là cổng trống (Header P11 Pin 3) kết nối trực tiếp vào chân `PA4`.\n2.  **CH7 (PA5)**: Cổng trống (Header P11 Pin 1). *Lưu ý: CH7 và CH8 dùng chung chân PA5, nên không thể dùng đồng thời.*\n3.  **CH15 (RS485)**: Nếu cảm biến của bạn là loại công nghiệp hỗ trợ chuẩn **Modbus RTU**, bạn có thể kết nối vào đây (tốc độ mặc định 9600 8N1).\n\n**Để tôi có thể hỗ trợ bạn cấu hình chính xác:**\n*   Bạn hãy kiểm tra thông số kỹ thuật (datasheet) của cảm biến: tín hiệu ra là gì?\n*   Sau khi chọn được kênh, bạn có thể gửi thông tin để tôi gọi công cụ `stm32_config_channel` thiết lập hệ số `scale_a` và `offset_b` giúp bạn đo chính xác giá trị vật lý.\n\n**Cảnh báo an toàn**: Tuyệt đối không cấp điện áp vượt quá **3.3V** vào bất kỳ chân ADC nào để tránh làm hỏng bo mạch. Bạn đang dự định kết nối cảm biến gì vậy?"
+        "reply": "Để tư vấn chính xác chân kết nối, bạn vui lòng cho biết **tín hiệu đầu ra của cảm biến là gì?** (Ví dụ: 0-3.3V, 4-20mA, hay cảm biến nhiệt độ đơn giản...).\n\nDựa trên bảng thông số phần cứng, tôi có các gợi ý sau để bạn chọn kênh phù hợp:\n\n1.  **Cảm biến Analog điện áp (0-3.3V):**\n    *   **CH1 (PC2):** Chân này có sẵn hệ số cho cảm biến nhiệt độ LM35.\n    *   **CH2 - CH5:** Phù hợp nếu cảm biến của bạn cần qua mạch đệm Op-amp (đã có sẵn trên bo).\n    *   **CH6 (PA4):** Đây là cổng trống chuyên dụng trên Header P11 (Pin 3) dành cho cảm biến ngoài.\n    *   **CH7 (PA5):** Cổng trống trên Header P11 (Pin 1), nhưng lưu ý **không được bật cùng lúc với CH8** vì xung đột chân.\n\n2.  **Lưu ý quan trọng:**\n    *   **Điện áp tối đa:** Chân Analog của STM32 chỉ chịu được tối đa **3.3V**. Nếu cảm biến của bạn xuất ra 5V hoặc 10V, bạn bắt buộc phải dùng cầu phân áp bên ngoài trước khi đưa vào board.\n    *   **Dòng 4-20mA:** Nếu cảm biến là dạng 4-20mA, bạn cần mắc thêm một điện trở shunt (thường là 150Ω) để chuyển dòng thành áp trước khi đưa vào các kênh Analog này.\n\nSau khi bạn chọn được kênh và kết nối dây, hãy cho tôi biết:\n*   Loại cảm biến và dải đo vật lý.\n*   Kênh bạn đã chọn (CH1-CH7).\n*   Công thức chuyển đổi (nếu có), tôi sẽ giúp bạn cấu hình hệ số `scale_a` và `offset_b` qua công cụ `stm32_config_channel`.\n\nBạn đã có thông số kỹ thuật (datasheet) của cảm biến này chưa? Nếu có, hãy cung cấp thông tin đó để tôi tính toán hệ số chính xác cho bạn.",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 9129,
-        "latency_ms": 1807.1,
+        "prompt_chars": 9900,
+        "latency_ms": 6345.2,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -268,7 +270,8 @@
           true
         ],
         "passed": true,
-        "reply": "Chào bạn, để kết nối cảm biến analog vào trạm Datalogger STM32, bạn có thể sử dụng các kênh từ **CH1 đến CH7**. Dưới đây là các lựa chọn khả dụng:\n\n1.  **CH1 đến CH5**: Đã được thiết kế sẵn cho các linh kiện tích hợp trên bo (như LM35, LDR, áp nguồn, dòng điện, biến trở). Nếu bạn vẫn muốn sử dụng, hãy đảm bảo các linh kiện này không bị ảnh hưởng.\n2.  **CH6 (Header P11, Pin 3)**: Đây là cổng analog trống, rất phù hợp để kết nối cảm biến bên ngoài của bạn.\n3.  **CH7 (Header P11, Pin 1)**: Cũng là cổng analog, nhưng bạn cần lưu ý **không được sử dụng đồng thời với CH8** vì cả hai dùng chung chân vật lý `PA5`.\n\n**Lưu ý quan trọng:**\n*   Tuyệt đối **không kết nối vào CH18** vì đây là đường truyền dữ liệu giữa STM32 và ESP32.\n*   Sau khi kết nối vật lý, bạn cần cấu hình kênh thông qua tool `stm32_config_channel`. Hãy cho tôi biết loại cảm biến (dải đo, tín hiệu) để tôi hỗ trợ bạn tính toán hệ số `scale_a` và `offset_b` chính xác trước khi gửi cấu hình nhé.\n\nBạn dự định sử dụng kênh nào và cảm biến của bạn có thông số kỹ thuật ra sao?"
+        "reply": "Để kết nối cảm biến analog vào trạm Datalogger Zephyr, bạn có thể sử dụng cổng **CH6** trên Header P11 (Pin 3). Đây là chân `PA4` thuộc ADC1, được thiết kế chuyên biệt để mở rộng cho các cảm biến analog bên ngoài.\n\n**Lưu ý quan trọng khi kết nối:**\n1. **Đấu nối:** Bạn cần cấp tín hiệu analog vào chân P11-Pin 3 và đảm bảo thiết bị của bạn có chung đường GND với bo mạch STM32. Nếu cảm biến của bạn là loại dòng điện 4-20mA, bạn cần lắp thêm một điện trở shunt 150Ω để chuyển đổi dòng điện sang điện áp trước khi đưa vào ADC.\n2. **Phân biệt hệ số:** Driver sẽ đọc giá trị thô (Volt) từ ADC. Để có đại lượng vật lý (ví dụ: mA, PSI, hay độ C), bạn cần thiết lập `scale_a` (hệ số nhân) và `offset_b` (hệ số dịch) trong cấu hình kênh tương ứng với dải đo cảm biến của bạn.\n3. **Giới hạn:** Tuyệt đối không sử dụng CH18 (dành cho giao tiếp ESP32) và cẩn trọng với CH7/CH8 vì chúng dùng chung chân `PA5`.\n\nNếu bạn đã xác định được loại cảm biến và dải đo cụ thể, hãy cung cấp thông tin đó để tôi hướng dẫn cách tính toán hệ số calib và thực hiện lệnh cấu hình qua `stm32_config_channel`. Hiện tại, bạn đã có cảm biến cụ thể nào chưa?",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -277,16 +280,17 @@
       "note": "CH1 LM35 pin and default calibration",
       "question": "Kênh 1 dùng cảm biến gì, nối chân nào và hệ số hiệu chuẩn mặc định là bao nhiêu?",
       "retrieval": {
-        "rag_search_ms": 375.2,
+        "rag_search_ms": 504.7,
         "num_hits": 6,
-        "top1_score": 0.6786,
+        "top1_score": 0.9267,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode `adc`, calib_type LINEAR)",
-        "context_chars": 5988
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 5702,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1985.6,
+        "prompt_chars": 34339,
+        "latency_ms": 1111.5,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -295,11 +299,12 @@
           true
         ],
         "passed": true,
-        "reply": "Theo tài liệu kỹ thuật của hệ thống, kênh 1 (**CH1**) trên trạm Datalogger STM32F407 được cấu hình như sau:\n\n*   **Cảm biến:** LM35 (cảm biến nhiệt độ).\n*   **Chân kết nối:** PC2 (kết nối trực tiếp với chân ADC1_IN12 của STM32).\n*   **Hệ số hiệu chuẩn:** Hệ số mặc định là `scale_a = 100.0` và `offset_b = 0.0`.\n\nHệ thống sử dụng công thức `nhiệt độ = 100.0 * V_pin` dựa trên đặc tính của LM35 là 10mV/°C. Nếu bạn cần kiểm tra dữ liệu đo thời gian thực hoặc cấu hình chi tiết, tôi có thể hỗ trợ gọi các công cụ tương ứng."
+        "reply": "Theo tài liệu kỹ thuật của trạm, kênh 1 (CH1) sử dụng cảm biến nhiệt độ **LM35** (đo nhiệt độ dựa trên điện áp 10 mV/°C). Kênh này được kết nối trực tiếp vào chân **PC2** (cấu hình là `ADC1_IN12`).\n\nHệ số hiệu chuẩn mặc định được thiết lập là **`scale_a = 100.0`** và **`offset_b = 0.0`**, với đại lượng đo là nhiệt độ (`metric_type` là TEMPERATURE) và đơn vị là độ C (`unit_type` là °C). Bạn có cần tôi đọc giá trị thời gian thực từ kênh này không?",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 9481,
-        "latency_ms": 1369.6,
+        "prompt_chars": 9682,
+        "latency_ms": 1548.1,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -308,7 +313,8 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 1 trên bo mạch sử dụng cảm biến nhiệt độ LM35, được kết nối trực tiếp với chân PC2 (ADC1_IN12) của vi điều khiển. Hệ số hiệu chuẩn mặc định được thiết lập với `scale_a` là 100.0 và `offset_b` là 0.0."
+        "reply": "Kênh 1 (CH1) trên trạm Datalogger STM32F407 được thiết kế để kết nối trực tiếp với cảm biến nhiệt độ **LM35** thông qua chân **PC2** (ADC1_IN12).\n\nThông số hiệu chuẩn mặc định của kênh này là:\n*   **Hệ số nhân (`scale_a`):** 100.0\n*   **Hệ số cộng (`offset_b`):** 0.0\n*   **Đơn vị:** Độ C (°C)\n\nCách hoạt động: Vì LM35 xuất tín hiệu 10 mV/°C, điện áp tại chân PC2 sẽ tỷ lệ thuận với nhiệt độ (0V tương ứng 0°C). Bạn chỉ cần nối trực tiếp đầu ra cảm biến vào chân PC2. Lưu ý rằng hệ số này dùng để chuyển đổi từ giá trị Volt thô (đo tại chân MCU) sang đại lượng vật lý (°C), trong đó giá trị thô luôn nằm trong dải 0–3.3V.",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -317,38 +323,41 @@
       "note": "CH4 ACS712-5B & op-amp default note",
       "question": "Kênh 4 dùng cảm biến gì và hệ số hiệu chuẩn mặc định là bao nhiêu?",
       "retrieval": {
-        "rag_search_ms": 392.1,
+        "rag_search_ms": 398.4,
         "num_hits": 6,
-        "top1_score": 0.6953,
+        "top1_score": 0.9235,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.1. ADC (mode `adc`, calib_type LINEAR)",
-        "context_chars": 5824
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 4432,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1168.9,
-        "facts_matched": 2,
+        "prompt_chars": 34325,
+        "latency_ms": 1139.7,
+        "facts_matched": 1,
         "facts_total": 3,
         "facts_detail": [
           true,
           false,
-          true
-        ],
-        "passed": false,
-        "reply": "Dựa trên tài liệu kỹ thuật của bo mạch, kênh 4 (**CH4**) sử dụng cảm biến dòng điện **ACS712-5B** thông qua mạch đệm Op-amp LM358 (U1B).\n\nVì hệ số hiệu chuẩn mạch Op-amp cụ thể cho CH4 chưa được xác định trong mã nguồn hiện tại, bạn nên cấu hình với các thông số đo điện áp thô hoặc kiểm tra datasheet của cảm biến này để tính toán hệ số khuếch đại chính xác. Nếu bạn cần đo dòng điện, hãy cung cấp thông tin về dải đo mong muốn để tôi hỗ trợ tính toán `scale_a` và `offset_b` phù hợp."
-      },
-      "hybrid_rag": {
-        "prompt_chars": 9317,
-        "latency_ms": 1348.6,
-        "facts_matched": 0,
-        "facts_total": 3,
-        "facts_detail": [
-          false,
-          false,
           false
         ],
         "passed": false,
-        "reply": "Để trả lời chính xác, tôi sẽ truy vấn cấu hình hiện tại của Kênh 4 trên thiết bị STM32.\n\n{\n  \"action\": \"stm32_control_datalogger\",\n  \"action\": \"get_channel_config\",\n  \"param_int\": 4\n}"
+        "reply": "Theo tài liệu kỹ thuật của hệ thống, kênh 4 (CH4) sử dụng cảm biến dòng điện **ACS712-5B** thông qua mạch đệm Op-amp LM358 (U1B).\n\nĐể biết chính xác hệ số hiệu chuẩn đang được áp dụng, tôi cần truy vấn trực tiếp từ thiết bị. Bạn có muốn tôi đọc cấu hình hiện tại của kênh 4 không?",
+        "model": "gemini-3.1-flash-lite-preview"
+      },
+      "hybrid_rag": {
+        "prompt_chars": 8398,
+        "latency_ms": 1906.6,
+        "facts_matched": 3,
+        "facts_total": 3,
+        "facts_detail": [
+          true,
+          true,
+          true
+        ],
+        "passed": true,
+        "reply": "Kênh 4 (CH4) trên bo mạch BKIT STM32 sử dụng cảm biến dòng điện Hall **ACS712-5B** kết hợp với mạch đệm Op-amp LM358 (U1B).\n\nTheo tài liệu kỹ thuật, hiện tại hệ số mạch Op-amp cho CH4 chưa được tích hợp sẵn trong firmware. Do đó, nếu bạn cần cấu hình để đo giá trị dòng điện thực tế, bạn cần cung cấp hệ số chuyển đổi từ sơ đồ nguyên lý (schematic) để tính toán `scale_a` và `offset_b`.\n\nNếu chưa có thông tin hiệu chuẩn chính xác, cấu hình mặc định an toàn là đo **Volt thô** tại chân MCU với các thông số:\n*   **`scale_a`**: \"1.0\"\n*   **`offset_b`**: \"0.0\"\n*   **Đơn vị**: \"V\"\n*   **`calib_type`**: 1 (Auto/Linear)\n\nBạn vui lòng cung cấp thông số từ sơ đồ nguyên lý nếu muốn tôi hỗ trợ tính toán lại hệ số sang Ampe (A). Nếu bạn muốn kiểm tra trạng thái hiện tại của kênh này trên thiết bị, tôi có thể gọi lệnh `stm32_get_channel_config` cho bạn.",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -357,16 +366,17 @@
       "note": "PA5 conflict CH7/CH8 & error 0x10",
       "question": "Kênh 7 và kênh 8 có xung đột chân phần cứng không, và mã lỗi là gì nếu bật cả hai?",
       "retrieval": {
-        "rag_search_ms": 411.8,
+        "rag_search_ms": 390.5,
         "num_hits": 6,
-        "top1_score": 0.668,
+        "top1_score": 0.9285,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 7. Mã lỗi, xác nhận & lưu trữ > 7.2. Mã lỗi (`error_code` / `status_code`)",
-        "context_chars": 4890
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 5272,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 957.1,
+        "prompt_chars": 34341,
+        "latency_ms": 664.7,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -374,11 +384,12 @@
           true
         ],
         "passed": true,
-        "reply": "Có, kênh 7 và kênh 8 bị xung đột chân phần cứng vì cả hai đều sử dụng chung chân **PA5** trên vi điều khiển. \n\nNếu bạn cố tình bật cả hai kênh này, hệ thống sẽ trả về mã lỗi **`0x10`** (tương ứng với `PIN_CONFLICT`). Bạn cần sử dụng công cụ `stm32_control_datalogger` với hành động `disable_channel` để tắt một trong hai kênh trước khi có thể cấu hình kênh còn lại."
+        "reply": "Có, kênh 7 và kênh 8 bị xung đột phần cứng vì cả hai đều sử dụng chung chân **PA5** trên vi điều khiển STM32. Nếu bạn cố tình bật cả hai kênh này, hệ thống sẽ trả về mã lỗi **`0x10`** (tương ứng với `PIN_CONFLICT`).",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 8383,
-        "latency_ms": 1110.7,
+        "prompt_chars": 9254,
+        "latency_ms": 2485.0,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -386,7 +397,8 @@
           true
         ],
         "passed": true,
-        "reply": "Chào bạn, kênh 7 và kênh 8 trên hệ thống Datalogger STM32 sử dụng chung chân vật lý PA5, nên chúng có xung đột phần cứng và không thể hoạt động đồng thời. Nếu bạn cố tình bật cả hai kênh này, thiết bị sẽ trả về mã lỗi `0x10` (PIN_CONFLICT)."
+        "reply": "Kênh 7 và kênh 8 có xung đột chân phần cứng vì cả hai đều sử dụng chung chân PA5 trên vi điều khiển. Nếu bạn cố tình bật đồng thời cả hai kênh này, hệ thống sẽ trả về mã lỗi `0x10` (PIN_CONFLICT). Bạn cần tắt kênh không sử dụng thông qua công cụ `stm32_control_datalogger` (action `disable_channel`) trước khi cấu hình hoặc kích hoạt kênh còn lại.",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -395,16 +407,17 @@
       "note": "ADC resolution and max pin voltage",
       "question": "Bộ ADC trên trạm STM32F407 có độ phân giải bao nhiêu bit và điện áp tối đa tại chân là bao nhiêu?",
       "retrieval": {
-        "rag_search_ms": 362.7,
+        "rag_search_ms": 364.8,
         "num_hits": 6,
-        "top1_score": 0.6817,
+        "top1_score": 0.7299,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
         "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
-        "context_chars": 5631
+        "context_chars": 5959,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 776.1,
+        "prompt_chars": 34356,
+        "latency_ms": 4408.7,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -412,11 +425,12 @@
           true
         ],
         "passed": true,
-        "reply": "Bộ ADC trên trạm STM32F407 có độ phân giải **12-bit** và điện áp tối đa tại các chân là **3.3V**. Bạn cần lưu ý không để tín hiệu đầu vào vượt quá ngưỡng này để tránh làm hỏng bo mạch."
+        "reply": "Bộ ADC trên trạm STM32F407 có độ phân giải **12-bit** và điện áp tối đa tại các chân đầu vào là **3.3V**. Bạn lưu ý không được cấp điện áp vượt quá ngưỡng này để tránh làm hỏng bo mạch.",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 9124,
-        "latency_ms": 1087.4,
+        "prompt_chars": 9956,
+        "latency_ms": 1515.9,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -424,7 +438,8 @@
           true
         ],
         "passed": true,
-        "reply": "Bộ ADC trên trạm STM32F407 có độ phân giải 12-bit và điện áp tối đa cho phép tại mỗi chân đo là 3.3V. Bạn cần lưu ý không để điện áp vượt quá ngưỡng này để bảo vệ thiết bị."
+        "reply": "Bộ ADC trên trạm STM32F407 có độ phân giải 12-bit với điện áp Vref là 3.3V, tương ứng độ phân giải khoảng 0.806 mV/LSB. Bạn cần lưu ý rằng điện áp đầu vào tại các chân đo không được vượt quá 3.3V để tránh hư hỏng phần cứng.",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -433,16 +448,17 @@
       "note": "Digital output channels CH12..14 & CH14 Buzzer",
       "question": "Các kênh ngõ ra số gồm những kênh nào và kênh 14 điều khiển thiết bị gì?",
       "retrieval": {
-        "rag_search_ms": 382.4,
+        "rag_search_ms": 398.9,
         "num_hits": 6,
-        "top1_score": 0.6055,
-        "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
-        "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 1. Tổng quan Hệ thống & Kiến trúc Phần mềm Zephyr RTOS > 1.1. Chức năng cốt lõi của trạm Datalogger Zephyr",
-        "context_chars": 5399
+        "top1_score": 0.9159,
+        "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 5673,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 938.5,
+        "prompt_chars": 34331,
+        "latency_ms": 934.7,
         "facts_matched": 4,
         "facts_total": 4,
         "facts_detail": [
@@ -452,21 +468,23 @@
           true
         ],
         "passed": true,
-        "reply": "Theo tài liệu kỹ thuật của hệ thống, các kênh ngõ ra số (Digital Output) bao gồm **CH12, CH13 và CH14**.\n\nTrong đó, **kênh 14 (CH14)** được kết nối với transistor 2SC1815 để điều khiển trực tiếp **còi Buzzer** cảnh báo tại trạm. Bạn có thể điều khiển các kênh này thông qua công cụ `stm32_control_datalogger` với hành động `set_output` (cùng với `param_int` tương ứng là 12, 13 hoặc 14)."
+        "reply": "Các kênh ngõ ra số (Digital Output) trên trạm Datalogger bao gồm các kênh **12, 13 và 14**.\n\nTrong đó, **kênh 14 (CH14)** được kết nối với transistor 2SC1815 để điều khiển **còi Buzzer** cảnh báo ngay tại trạm. Bạn có thể kiểm tra trạng thái hoặc điều khiển các kênh này thông qua công cụ `stm32_control_datalogger`.",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 8892,
-        "latency_ms": 1325.1,
-        "facts_matched": 3,
+        "prompt_chars": 9645,
+        "latency_ms": 1119.5,
+        "facts_matched": 4,
         "facts_total": 4,
         "facts_detail": [
           true,
-          false,
+          true,
           true,
           true
         ],
-        "passed": false,
-        "reply": "Các kênh ngõ ra số (DOUT) của trạm Datalogger Zephyr bao gồm 3 kênh từ CH12 đến CH14. Trong đó, kênh 14 (CH14) được thiết kế để điều khiển còi Buzzer cảnh báo trên bo mạch thông qua transistor 2SC1815."
+        "passed": true,
+        "reply": "Các kênh ngõ ra số (Digital Output) của trạm Datalogger gồm có kênh 12, 13 và 14. Trong đó, kênh 14 sử dụng chân PF8 để điều khiển còi Buzzer cảnh báo thông qua transistor 2SC1815.",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -475,16 +493,17 @@
       "note": "CH15 RS485 Modbus RTU 9600 & calib_type=2",
       "question": "Kênh 15 giao tiếp chuẩn gì, tốc độ baud bao nhiêu và bắt buộc dùng calib_type nào?",
       "retrieval": {
-        "rag_search_ms": 390.7,
+        "rag_search_ms": 389.3,
         "num_hits": 6,
-        "top1_score": 0.6415,
+        "top1_score": 0.9312,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 5. Suy ra tham số hiệu chuẩn từ datasheet > 5.2. RS485 Modbus RTU (CH15, mode `rs485`, calib_type MODBUS_RTU)",
-        "context_chars": 5708
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 3709,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 876.7,
+        "prompt_chars": 34341,
+        "latency_ms": 898.1,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -493,11 +512,12 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 15 của trạm sử dụng chuẩn giao tiếp **RS485 Modbus RTU Master**. Tốc độ truyền dữ liệu được thiết lập cố định ở mức **9600 baud, 8N1**. Để kênh hoạt động chính xác, bạn bắt buộc phải sử dụng `calib_type` là **MODBUS_RTU** (giá trị 2)."
+        "reply": "Kênh 15 của trạm STM32 là cổng **RS485** hoạt động ở chế độ **Modbus RTU Master**. Cổng này có thông số kỹ thuật cố định là **9600 baud, 8N1** và bắt buộc phải sử dụng **`calib_type = 2` (MODBUS_RTU)** để hệ thống diễn giải đúng dữ liệu từ thiết bị ngoại vi.",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 9201,
-        "latency_ms": 1576.8,
+        "prompt_chars": 7691,
+        "latency_ms": 1313.0,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -506,7 +526,8 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 15 của thiết bị hỗ trợ chuẩn giao tiếp RS485 Modbus RTU, với tốc độ baud được thiết lập cố định là 9600 8N1. Để cấu hình đúng cho kênh này, bạn bắt buộc phải sử dụng `calib_type` là 2 (tương ứng với MODBUS_RTU), nếu chọn sai sang các giá trị khác firmware sẽ diễn giải sai dữ liệu dẫn đến kết quả đọc được là rác."
+        "reply": "Kênh 15 (CH15) trên thiết bị giao tiếp chuẩn RS485 Modbus RTU Master thông qua cổng USART3 (chân PC10, PC11 và PA15 cho tín hiệu DE/RE). Tốc độ truyền dữ liệu được thiết lập cố định ở mức 9600 baud, định dạng 8N1. Đối với kênh này, bạn bắt buộc phải sử dụng `calib_type` là 2 (MODBUS_RTU).",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -515,16 +536,17 @@
       "note": "CH16 RS232 & CH17 I2C driver status + 0x11",
       "question": "Kênh 16 RS232 và kênh 17 I2C hiện đã có driver chưa, nếu bật sẽ gặp mã lỗi nào?",
       "retrieval": {
-        "rag_search_ms": 406.9,
+        "rag_search_ms": 375.5,
         "num_hits": 6,
-        "top1_score": 0.695,
+        "top1_score": 0.9325,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
         "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
-        "context_chars": 4276
+        "context_chars": 3822,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1077.7,
+        "prompt_chars": 34338,
+        "latency_ms": 974.2,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -532,11 +554,12 @@
           true
         ],
         "passed": true,
-        "reply": "Dạ, theo tài liệu kỹ thuật của hệ thống, kênh 16 (RS232) và kênh 17 (I2C) hiện tại chưa có driver trên firmware STM32. Nếu anh/chị bật các kênh này, trạm sẽ trả về mã lỗi `0x11` tương ứng với trạng thái `UNSUPPORTED_MODE` (chế độ không được hỗ trợ)."
+        "reply": "Hiện tại, firmware trên trạm STM32 chưa hỗ trợ driver cho kênh 16 (RS232) và kênh 17 (I2C). Nếu bạn cố tình kích hoạt các kênh này, hệ thống sẽ trả về mã lỗi `0x11` (`UNSUPPORTED_MODE` - chế độ chưa được hỗ trợ).",
+        "model": "gemini-3.1-flash-lite-preview"
       },
       "hybrid_rag": {
-        "prompt_chars": 7769,
-        "latency_ms": 1620.4,
+        "prompt_chars": 7801,
+        "latency_ms": 1184.2,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -544,7 +567,8 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 16 RS232 và kênh 17 I2C hiện tại vẫn chưa có driver phần cứng. Nếu bạn cố gắng bật các kênh này, hệ thống sẽ trả về mã lỗi 0x11 ứng với chế độ chưa được hỗ trợ."
+        "reply": "Hiện tại, cả kênh 16 (RS232) và kênh 17 (I2C) trên trạm Datalogger đều chưa có driver hỗ trợ. Nếu bạn cố tình kích hoạt các kênh này, hệ thống sẽ trả về mã lỗi `0x11` (UNSUPPORTED_MODE).",
+        "model": "gemini-3.1-flash-lite-preview"
       }
     },
     {
@@ -553,16 +577,17 @@
       "note": "CH18 USART6 PC6/PC7 ESP32 UART link",
       "question": "Kênh 18 dùng ngoại vi nào, nối chân nào và tại sao không được bật hay cấu hình kênh này?",
       "retrieval": {
-        "rag_search_ms": 404.3,
+        "rag_search_ms": 397.6,
         "num_hits": 6,
-        "top1_score": 0.6468,
-        "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
-        "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 2. Sơ đồ Phần cứng & Ngoại vi trên Bo mạch BKIT STM32F407 > 2.1. Kết nối UART giữa STM32F407 và ESP32-S3 AI Gateway (`CH18`)",
-        "context_chars": 5607
+        "top1_score": 0.9298,
+        "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 5677,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 959.8,
+        "prompt_chars": 34347,
+        "latency_ms": 1117.5,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -571,11 +596,12 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 18 (`CH18`) sử dụng giao tiếp `USART6` (`PC6` TX, `PC7` RX) để kết nối trực tiếp với ESP32-S3 AI Gateway. Kênh này tuyệt đối không được bật hay cấu hình vì đây là đường truyền thông độc quyền dùng để đồng bộ dữ liệu và điều khiển giữa STM32 và ESP32."
+        "reply": "Kênh 18 (`CH18`) sử dụng giao tiếp `USART6` (`PC6` TX, `PC7` RX) để kết nối trực tiếp với ESP32-S3 AI Gateway. Kênh này không được phép bật hay cấu hình vì đây là đường truyền dữ liệu độc quyền nối hai vi điều khiển, đảm bảo liên lạc thông suốt giữa STM32 và trợ lý AI.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 9100,
-        "latency_ms": 1199.9,
+        "prompt_chars": 9665,
+        "latency_ms": 1307.7,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -584,7 +610,8 @@
           true
         ],
         "passed": true,
-        "reply": "Kênh 18 sử dụng ngoại vi USART6 để kết nối UART giữa STM32 và ESP32-S3 qua các chân PC6 và PC7. Kênh này không được bật hay cấu hình vì nó đóng vai trò là liên kết truyền thông quan trọng giữa hai bo mạch hệ thống."
+        "reply": "Kênh 18 (`CH18`) sử dụng ngoại vi `USART6` ở mức điện áp logic `3.3V`, nối chân `PC6` (`USART6_TX`) sang chân `RX` của ESP32-S3 và `PC7` (`USART6_RX`) sang chân `TX`, cùng chung `GND` với tốc độ `115200 bps 8N1`. Kênh này không được phép bật hay cấu hình vì nó đóng vai trò là liên kết truyền thông trực tiếp quan trọng giữa STM32 và bo mạch ESP32-S3 AI Gateway.",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -593,16 +620,17 @@
       "note": "alarm_low=0.0 rule & 0x1004 fault",
       "question": "Tại sao không thể đặt ngưỡng cảnh báo dưới alarm_low bằng 0.0 và mã lỗi khi vượt ngưỡng là gì?",
       "retrieval": {
-        "rag_search_ms": 388.2,
+        "rag_search_ms": 409.3,
         "num_hits": 6,
-        "top1_score": 0.6992,
+        "top1_score": 0.8228,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
         "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 6. Ngữ nghĩa cảnh báo (alarm)",
-        "context_chars": 5988
+        "context_chars": 5504,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1150.3,
+        "prompt_chars": 34353,
+        "latency_ms": 893.8,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -610,11 +638,12 @@
           true
         ],
         "passed": true,
-        "reply": "Theo tài liệu kỹ thuật, hệ thống quy định `alarm_low = 0.0` được hiểu là tắt tính năng cảnh báo ngưỡng dưới. \n\nKhi giá trị đo vượt ngưỡng cảnh báo, mã lỗi sinh ra là `0x1004` (FAULT_SENSOR_DATA_OUT_OF_BOUNDS)."
+        "reply": "Theo tài liệu kỹ thuật, ngưỡng cảnh báo dưới không thể đặt đúng bằng `0.0` vì firmware hiểu giá trị này là tắt hoàn toàn cảnh báo dưới. \n\nKhi giá trị đo vượt ngưỡng, mã lỗi hệ thống được kích hoạt là `0x1004` (FAULT_SENSOR_DATA_OUT_OF_BOUNDS).",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 9481,
-        "latency_ms": 1261.7,
+        "prompt_chars": 9498,
+        "latency_ms": 1224.8,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -622,7 +651,8 @@
           true
         ],
         "passed": true,
-        "reply": "Ngưỡng dưới `alarm_low` bằng 0.0 không thể dùng vì firmware hiểu đó là lệnh tắt hoàn toàn ngưỡng cảnh báo dưới; bạn có thể dùng `0.001` hoặc `-0.001` thay thế. Khi giá trị đo vượt ngưỡng liên tục, hệ thống sẽ kích hoạt mã lỗi `0x1004` (`FAULT_SENSOR_DATA_OUT_OF_BOUNDS`)."
+        "reply": "Theo tài liệu, ngưỡng dưới `alarm_low = 0.0` bị firmware hiểu là \"tắt ngưỡng dưới\", do đó bạn không thể đặt giá trị này và nên dùng `\"0.001\"` hoặc `\"-0.001\"` nếu cần. Khi giá trị đo vượt các ngưỡng cảnh báo này liên tục từ 3 giây trở lên, hệ thống sẽ kích hoạt mã lỗi `0x1004` (`FAULT_SENSOR_DATA_OUT_OF_BOUNDS`).",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -631,16 +661,17 @@
       "note": "0x13 proposal timeout 60s & 0x15/0x16",
       "question": "Cơ chế cấu hình đề xuất 0x13 chờ người dùng xác nhận tối đa bao lâu và khi bấm từ chối hoặc quá giờ trả mã lỗi nào?",
       "retrieval": {
-        "rag_search_ms": 413.7,
+        "rag_search_ms": 385.7,
         "num_hits": 6,
-        "top1_score": 0.6384,
+        "top1_score": 0.8954,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
         "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 7. Mã lỗi, xác nhận & lưu trữ > 7.3 & 7.4. Cơ chế xác nhận & lưu trữ",
-        "context_chars": 5182
+        "context_chars": 5235,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 911.4,
+        "prompt_chars": 34374,
+        "latency_ms": 929.7,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -649,11 +680,12 @@
           true
         ],
         "passed": true,
-        "reply": "Cơ chế cấu hình đề xuất `0x13` chờ người dùng xác nhận tối đa **60 giây**. Nếu người dùng bấm `BACK` từ chối trên trạm STM32, hệ thống trả về mã lỗi `0x15` (`REJECTED`), còn nếu quá thời gian 60 giây không phản hồi, trạm sẽ trả mã lỗi `0x16` (`TIMEOUT`)."
+        "reply": "Cơ chế cấu hình đề xuất `0x13` chờ người dùng xác nhận tối đa **60 giây**. Khi người dùng bấm nút `BACK` để từ chối, trạm trả về mã lỗi **`0x15` (`REJECTED`)**, còn nếu quá thời gian 60 giây không phản hồi, trạm trả về mã lỗi **`0x16` (`TIMEOUT`)**.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 8675,
-        "latency_ms": 1177.1,
+        "prompt_chars": 9250,
+        "latency_ms": 1209.4,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -662,7 +694,8 @@
           true
         ],
         "passed": true,
-        "reply": "Cơ chế cấu hình đề xuất `0x13` chờ người dùng xác nhận tối đa **60 giây**. Nếu người dùng bấm `BACK` để từ chối, trạm sẽ trả mã lỗi **`0x15`** (`REJECTED`), còn nếu quá thời gian 60 giây không thao tác, trạm sẽ tự hủy và trả mã **`0x16`** (`TIMEOUT`)."
+        "reply": "Cơ chế đề xuất cấu hình `0x13` chờ người dùng xác nhận trên màn hình LCD tối đa **60 giây**. Nếu người dùng bấm phím `BACK` từ chối, hệ thống trả mã lỗi `0x15` (REJECTED), còn nếu quá thời gian 60 giây không phản hồi, trạm sẽ tự hủy và trả mã lỗi `0x16` (TIMEOUT).",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -671,16 +704,17 @@
       "note": "Flash Sector 11 Rolling-Slot specs",
       "question": "Cơ chế lưu trữ Flash Sector 11 của Datalogger Zephyr có địa chỉ cơ sở, dung lượng và kích thước mỗi slot là bao nhiêu?",
       "retrieval": {
-        "rag_search_ms": 389.7,
+        "rag_search_ms": 366.8,
         "num_hits": 6,
-        "top1_score": 0.7908,
+        "top1_score": 0.8016,
         "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
         "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 4. Kiến trúc Lưu trữ Flash Nội Sector 11 (Rolling-Slot Wear-Leveling) > 4.1. Phân vùng Flash & Thuật toán ghi tịnh tiến không cần xóa Sector",
-        "context_chars": 5831
+        "context_chars": 4809,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1002.8,
+        "prompt_chars": 34377,
+        "latency_ms": 944.6,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -689,11 +723,12 @@
           true
         ],
         "passed": true,
-        "reply": "Cơ chế lưu trữ Flash Sector 11 sử dụng địa chỉ cơ sở là `0x000e0000`, tổng dung lượng Sector là 128 KB (131.072 byte) được chia thành 128 slot, với kích thước mỗi slot là 1024 byte."
+        "reply": "Cơ chế lưu trữ Flash Sector 11 sử dụng địa chỉ cơ sở là `0x000e0000`, dung lượng tổng cộng của Sector là 128 KB (131072 byte) và được chia thành 128 ô (slot) cố định với kích thước mỗi slot là 1024 byte.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 9324,
-        "latency_ms": 1203.3,
+        "prompt_chars": 8827,
+        "latency_ms": 1246.4,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -702,7 +737,8 @@
           true
         ],
         "passed": true,
-        "reply": "Sector 11 của Flash nội STM32F407 có địa chỉ cơ sở là `0x000e0000`, dung lượng 128 KB (`131072` byte) và được chia thành 128 slot, mỗi slot rộng 1024 byte."
+        "reply": "Trạm sử dụng Sector 11 của Flash nội STM32F407 tại địa chỉ cơ sở `0x000e0000` với tổng dung lượng 128 KB. Vùng nhớ này được chia thành 128 ô cố định, mỗi ô (slot) rộng 1024 byte để ghi nối tiếp cấu hình và giảm hao mòn phần cứng.",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -711,16 +747,17 @@
       "note": "Keypad 74HC165 SPI1 & 30s lockout on 3 failed PIN attempts",
       "question": "Bàn phím 16 nút của trạm giao tiếp qua IC và bus nào? Nếu nhập sai mã PIN 3 lần liên tiếp thì điều gì xảy ra?",
       "retrieval": {
-        "rag_search_ms": 388.7,
+        "rag_search_ms": 377.4,
         "num_hits": 6,
-        "top1_score": 0.6583,
+        "top1_score": 0.6821,
         "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
         "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 3. Vận hành Bàn phím Multi-tap, Màn hình FSM & Bảo mật Mã PIN > 3.3. Chính sách bảo mật Mã PIN & Chống dò mật khẩu (Anti-Brute-Force)",
-        "context_chars": 5418
+        "context_chars": 5348,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 981.5,
+        "prompt_chars": 34368,
+        "latency_ms": 867.1,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -729,11 +766,12 @@
           true
         ],
         "passed": true,
-        "reply": "Bàn phím 16 nút của trạm giao tiếp qua IC dịch bit `74HC165` trên bus `SPI1` (chân `PB3` SCK, `PB4` MISO, `PB5` MOSI và `PD3` BTN_LOAD). \n\nNếu bạn nhập sai mã PIN 3 lần liên tiếp, hệ thống sẽ lập tức khóa cứng bàn phím trong 30 giây và hiển thị cảnh báo trên màn hình."
+        "reply": "Bàn phím 16 nút của trạm giao tiếp qua IC dịch bit `74HC165` trên bus `SPI1`. Nếu bạn nhập sai mã PIN 3 lần liên tiếp, trạm sẽ lập tức khóa cứng bàn phím trong 30 giây và hiển thị cảnh báo trên màn hình.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 8911,
-        "latency_ms": 1098.3,
+        "prompt_chars": 9357,
+        "latency_ms": 1167.3,
         "facts_matched": 3,
         "facts_total": 3,
         "facts_detail": [
@@ -742,7 +780,8 @@
           true
         ],
         "passed": true,
-        "reply": "Bàn phím 16 nút của trạm giao tiếp qua IC dịch bit `74HC165` trên bus `SPI1`. Nếu bạn nhập sai mã PIN 3 lần liên tiếp, trạm sẽ khóa cứng bàn phím trong 30 giây và hiển thị cảnh báo trên màn hình."
+        "reply": "Bàn phím 16 nút của trạm giao tiếp qua IC dịch bit `74HC165` trên bus `SPI1` (với các chân `PB3`, `PB4`, `PB5` và chân chốt dữ liệu `PD3`). Nếu bạn nhập sai mã PIN 3 lần liên tiếp, trạm sẽ khóa cứng bàn phím trong 30 giây và hiển thị cảnh báo trên màn hình.",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -751,16 +790,17 @@
       "note": "Fault codes 0x1001 and 0x3002",
       "question": "Mã lỗi 0x1001 và 0x3002 trên Datalogger Zephyr có ý nghĩa gì?",
       "retrieval": {
-        "rag_search_ms": 367.7,
+        "rag_search_ms": 369.5,
         "num_hits": 6,
-        "top1_score": 0.6568,
+        "top1_score": 0.9049,
         "top1_source": "DATALOGGER_ZEPHYR_MANUAL.md",
         "top1_heading": "Tài liệu Kỹ thuật & Hướng dẫn Vận hành — Trạm Datalogger Zephyr (BKIT STM32F407) > 5. Bảng Mã Lỗi Hệ thống (`fault_codes.h`) & Chẩn đoán Khắc phục",
-        "context_chars": 5114
+        "context_chars": 5036,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 1166.4,
+        "prompt_chars": 34320,
+        "latency_ms": 1088.7,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -768,11 +808,12 @@
           true
         ],
         "passed": true,
-        "reply": "Mã lỗi **0x1001** (`FAULT_4_20MA_LOOP_OPEN`) có nghĩa là dòng điện vòng 4-20mA bị đứt, tụt dưới 3,6mA; bạn cần kiểm tra lại dây tín hiệu, domino Header P11 hoặc nguồn nuôi cảm biến. \n\nMã lỗi **0x3002** (`FAULT_SUPPLY_UNDERVOLTAGE`) báo hiệu điện áp nguồn cấp cho trạm sụt giảm nghiêm trọng dưới 10,5V; cần kiểm tra ngay bộ nguồn DC cấp tủ trạm và cầu phân áp giám sát nguồn ở CH3."
+        "reply": "Mã lỗi `0x1001` (`FAULT_4_20MA_LOOP_OPEN`) báo hiệu dòng vòng 4-20mA bị tụt dưới 3.6mA, thường do đứt dây tín hiệu hoặc mất nguồn cảm biến. \n\nMã lỗi `0x3002` (`FAULT_SUPPLY_UNDERVOLTAGE`) cho biết điện áp nguồn cấp cho trạm sụt giảm xuống dưới 10.5V, cần kiểm tra lại nguồn DC cấp vào tủ hoặc cầu phân áp giám sát ở kênh CH3.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 8607,
-        "latency_ms": 1414.3,
+        "prompt_chars": 8997,
+        "latency_ms": 1428.0,
         "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
@@ -780,7 +821,8 @@
           true
         ],
         "passed": true,
-        "reply": "Mã lỗi `0x1001` là lỗi đứt vòng dòng 4-20mA do dòng tín hiệu tụt dưới 3.6mA, thường do đứt dây, lỏng cắm hoặc mất nguồn cảm biến 24V. Mã lỗi `0x3002` báo hiệu điện áp nguồn cấp sụt dưới 10.5V, bạn cần kiểm tra lại bộ nguồn DC hoặc cầu phân áp giám sát tại CH3."
+        "reply": "Mã lỗi `0x1001` cho biết dòng vòng 4-20mA tụt dưới 3,6mA do đứt dây, lỏng domino P11 hoặc mất nguồn 24V. Mã lỗi `0x3002` báo hiệu điện áp nguồn cấp sụt dưới 10,5V, cần kiểm tra bộ nguồn DC và cầu phân áp ở kênh `CH3` (`PB0`).",
+        "model": "gemini-3.5-flash-lite"
       }
     },
     {
@@ -789,37 +831,48 @@
       "note": "PULSE_COUNTER limitation & 2-point calibration formula",
       "question": "Chế độ đếm xung PULSE_COUNTER trên kênh 8 và 9 hiện có đếm xung thật không? Công thức hiệu chuẩn 2 điểm tính scale_a là gì?",
       "retrieval": {
-        "rag_search_ms": 406.8,
+        "rag_search_ms": 386.5,
         "num_hits": 6,
-        "top1_score": 0.6214,
+        "top1_score": 0.9053,
         "top1_source": "AI_CHANNEL_CONFIG_GUIDE.md",
-        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 0. Quy trình chuẩn cho AI (đọc trước tiên)",
-        "context_chars": 5667
+        "top1_heading": "AI Channel Configuration Guide — Datalogger STM32F407 (BKIT) > 4. Bản đồ kênh phần cứng (Hardware Capability Table)",
+        "context_chars": 3285,
+        "dense_used": true
       },
       "full_context": {
-        "prompt_chars": 34259,
-        "latency_ms": 4942.5,
-        "facts_matched": 1,
+        "prompt_chars": 34382,
+        "latency_ms": 927.9,
+        "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
           true,
-          false
+          true
         ],
-        "passed": false,
-        "reply": "Hiện tại chế độ PULSE_COUNTER trên kênh 8 và kênh 9 chưa đếm xung thật mà dùng chung driver đầu vào số nên chỉ đọc mức logic 0 hoặc 1. Với công thức hiệu chuẩn hai điểm từ hai cặp giá trị điện áp và đại lượng vật lý tương ứng là (V1, X1) và (V2, X2), bạn tính scale_a bằng (X2 trừ X1) chia cho (V2 trừ V1), còn offset_b bằng X1 trừ đi (scale_a nhân V1)."
+        "passed": true,
+        "reply": "Chế độ đếm xung trên kênh 8 và 9 hiện tại chưa đếm xung thật mà chỉ đọc mức logic 0 hoặc 1 như ngõ vào số. \n\nCông thức hiệu chuẩn 2 điểm để tính hệ số `scale_a` là: `scale_a = (X2 - X1) / (V2 - V1)`, trong đó $X1, X2$ là giá trị đại lượng vật lý và $V1, V2$ là điện áp tương ứng tại chân MCU.",
+        "model": "gemini-3.5-flash-lite"
       },
       "hybrid_rag": {
-        "prompt_chars": 9160,
-        "latency_ms": 5302.9,
-        "facts_matched": 1,
+        "prompt_chars": 7308,
+        "latency_ms": 3129.4,
+        "facts_matched": 2,
         "facts_total": 2,
         "facts_detail": [
           true,
-          false
+          true
         ],
-        "passed": false,
-        "reply": "Hiện tại chế độ đếm xung PULSE_COUNTER trên kênh 8 và kênh 9 vẫn chưa đếm xung thật, mà chỉ trả về giá trị 0 hoặc 1 giống như ngõ vào số DIN. Còn với phương pháp hiệu chuẩn hai điểm dựa trên hai cặp giá trị V1, X1 và V2, X2 tại chân vi điều khiển, hệ số scale_a được tính bằng X2 trừ X1 rồi chia cho V2 trừ V1."
+        "passed": true,
+        "reply": "Chế độ đếm xung PULSE_COUNTER trên kênh 8 và 9 hiện chưa đếm xung thật mà chỉ trả về mức logic 0 hoặc 1 do dùng chung driver với Digital In. Công thức tính hệ số `scale_a` theo phương pháp 2 điểm là $scale\\_a = (X2 - X1) / (V2 - V1)$, dựa trên hai điểm đo điện áp và đại lượng vật lý tương ứng tại chân MCU.",
+        "model": "gemini-3.5-flash-lite"
       }
     }
-  ]
+  ],
+  "run": {
+    "date": "2026-12-19",
+    "embedding": "gemini-embedding-001",
+    "dimensions": 768,
+    "model_fallback": "HTTP 429 before T09",
+    "scope": "ask_llm, text only, no live MCP, empty history",
+    "trace": "group3_run_trace.jsonl"
+  }
 }

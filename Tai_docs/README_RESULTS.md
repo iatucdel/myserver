@@ -32,14 +32,12 @@ Thư mục `Tai_docs/` chứa toàn bộ số liệu thực nghiệm định lư
 - **`q2_manual` (`rec_002.wav`, 9.00s — tra cứu tài liệu)**: VAD tail `189 ms` → STT `1,100 ms` → LLM `2,261 ms` → **TTFA TB `5.999s`** (`2.991s .. 9.531s`, phát câu đầu ngay trong khi vẫn tổng hợp các câu sau).
 - **`q3_config` (`rec_004.wav`, 13.36s — cấu hình CH1 `0x13`)**: VAD tail `552 ms` → STT `1,244 ms` → LLM `2,434 ms` → **TTFA TB `7.365s`** (`4.974s .. 10.870s`).
 
-### Nhóm 3 — Truy xuất tri thức (`Datalogger_zephyr-`: 46 chunks từ `AI_CHANNEL_CONFIG_GUIDE.md` & `DATALOGGER_ZEPHYR_MANUAL.md`, `top_k=6`, `max_total_chars=6000`)
-- **Độ chính xác (`T01..T15`)**:
-  - **Full-Context (`RAG=false`)**: **13/15 (37/39 ý đúng)** — độ trễ trung bình **1,429.7 ms** (Min `776.1 ms`, Max `4,942.5 ms`, P95 `3,267.5 ms`), kích thước prompt **34,259 ký tự**.
-  - **Hybrid RAG (`RAG=true`, `top_k=6`)**: **12/15 (34/39 ý đúng)** — độ trễ trung bình **1,593.5 ms** (gồm **467.5 ms** truy vấn Embedding API), điểm tương đồng Top-1 trung bình **`S_hybrid = 0.6698`** (`0.6055 .. 0.7908`), giảm **73.8%** kích thước prompt xuống còn **8,970 ký tự**.
-  - **So sánh `top_k=4` → `top_k=6`**: Khi nâng `top_k` từ `4` lên `6` (`max_total_chars=6000`), câu `T02` (LM35 CH1 + chân `PC2`) cải thiện từ `2/3` lên **3/3 PASS**; tuy nhiên câu `T03` (CH4 nằm ở hàng 4 bảng Mục 4) vẫn chưa lọt vào Top-6 do phần ví dụ hiệu chuẩn ở Mục 5 chiếm ưu thế điểm tương đồng — khẳng định cơ sở thực nghiệm cho cấu hình mặc định `FULL_CONTEXT_DOCS=true` khi bộ tài liệu còn gọn (~34 KB).
-- **Cổng lọc thông minh `_should_use_rag()`**:
-  - **4/4 (100%)** câu chào/điều khiển ngắn (`"Xin chào"`, `"Hãy tăng độ sáng màn hình."`, `"Tăng âm lượng lên 80"`, `"Nhiệt độ hiện tại là bao nhiêu?"`) được bỏ qua bước gọi Embedding API.
-  - **15/15 (100%)** câu hỏi kỹ thuật được định tuyến vào Hybrid RAG (tổng độ chính xác cổng lọc **19/19 = 100%**).
+### Nhóm 3 — Truy xuất tri thức, đo lại ngày 19/12/2026
+
+- [Báo cáo](group3_rag_report.md) và [30 câu trả lời](group3_rag_eval.json) dùng hai tài liệu, 69 đoạn và embedding Gemini 768 chiều. Cổng lọc đạt 19/19 trên MCP mô phỏng.
+- Full Context đạt 14/15 câu theo Regex (37/39 ý), trung bình 1.300,9 ms và 34.350 ký tự.
+- Hybrid RAG đạt 15/15 câu (39/39 ý), trung bình 1.875,4 ms và 9.015 ký tự. Prompt ngắn hơn 73,8%, độ trễ trung bình tăng 574,5 ms. T03 là câu duy nhất hai chế độ khác điểm.
+- Mỗi cặp dùng cùng model Gemini. Server đổi model ở T09 sau lỗi 429. Kết quả chỉ tính từ văn bản đến văn bản. [Báo cáo cũ](archive/pre_rag_20261219_132519/group3_rag_report.md) dùng tiêu chí khác ở T03 và T15.
 
 ### Nhóm 4 — Thực nghiệm Guardrail 3 lớp, `0x13 → 0x93`, Barge-in & Cooldown
 - **Phát hiện & sửa lỗi thực tế trong quá trình đo**: Khám phá lỗi Gemini REST API từ chối `enum: [3, 4]` dạng số nguyên trên trường `modbus_fc`/`modbus_reg_count` (`HTTP 400 TYPE_STRING`); đã khắc phục trực tiếp trong `_sanitize_schema_for_gemini()` của `app/mcp_client.py` (chỉ giữ `enum` chuỗi, chuyển danh sách số nguyên hợp lệ sang `description`).

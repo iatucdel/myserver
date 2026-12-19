@@ -31,6 +31,7 @@ class ActiveSession:
     turn_count: int = 0
     last_stt: str = ""
     last_reply: str = ""
+    last_metrics: dict[str, Any] = field(default_factory=dict)
 
     def touch(self) -> None:
         self.last_seen_at = datetime.now().isoformat(timespec="seconds")
@@ -64,6 +65,7 @@ class ActiveSession:
             "turn_count": self.turn_count,
             "last_stt": self.last_stt,
             "last_reply": self.last_reply,
+            "last_metrics": self.last_metrics,
             "tool_count": len(tools),
             "tools": tools,
         }

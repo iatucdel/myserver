@@ -1,3 +1,4 @@
+import argparse
 import asyncio
 import json
 import os
@@ -19,8 +20,10 @@ if str(PROJECT_ROOT) not in sys.path:
 load_dotenv()
 
 import app.llm as llm_mod
+from eval_scripts import legacy_gate
+from app.turn import last_metrics
 from app.mcp_client import DeviceMCPClient, MCPTool, sanitize_tool_name
-from app.rag import rag_store
+from app.rag import RAGStore, rag_store
 from ESP32.mcp_simulator import SIMULATED_MCP_TOOLS
 
 
@@ -53,8 +56,8 @@ TECHNICAL_QUESTIONS: list[dict[str, Any]] = [
         "question": "Kênh 4 dùng cảm biến gì và hệ số hiệu chuẩn mặc định là bao nhiêu?",
         "fact_groups": [
             (r"acs712",),
-            (r"pb1", r"adc1_in9"),
-            (r"1[.,]0", r"volt thô", r"op-?amp", r"chưa có trong code"),
+            (r"(?:scale[_ ]?a|hệ số a)\D{0,20}(?<![-\d])1(?:[.,]0+)?(?!\d|[.,]\d)",),
+            (r"(?:offset[_ ]?b|hệ số b)\D{0,20}(?<![-\d])0(?:[.,]0+)?(?!\d|[.,]\d)",),
         ],
     },
     {
@@ -180,8 +183,9 @@ TECHNICAL_QUESTIONS: list[dict[str, Any]] = [
         "note": "PULSE_COUNTER limitation & 2-point calibration formula",
         "question": "Chế độ đếm xung PULSE_COUNTER trên kênh 8 và 9 hiện có đếm xung thật không? Công thức hiệu chuẩn 2 điểm tính scale_a là gì?",
         "fact_groups": [
-            (r"chưa", r"không đếm xung", r"chỉ đọc mức logic"),
-            (r"x2\s*[−-]\s*x1", r"x2\s*-\s*x1", r"v2\s*[−-]\s*v1", r"v2\s*-\s*v1"),
+            (r"(?:chưa|không)[^.!?]{0,30}đếm xung", r"chỉ đọc mức logic"),
+            (r"x2\s*(?:[−-]|trừ)\s*x1[\s()]*"
+             r"(?:/|chia(?: cho)?)[\s()]*v2\s*(?:[−-]|trừ)\s*v1",),
         ],
     },
 ]
@@ -245,7 +249,7 @@ async def run_eval() -> None:
     gating_results: list[dict[str, Any]] = []
     for g in GATING_SHORT_QUERIES:
         t0 = time.perf_counter()
-        decision = await llm_mod._should_use_rag(g["question"], mcp_client)
+        decision = await legacy_gate._should_use_rag(g["question"], mcp_client)
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         gating_results.append(
             {
@@ -262,7 +266,7 @@ async def run_eval() -> None:
 
     for q in TECHNICAL_QUESTIONS:
         t0 = time.perf_counter()
-        decision = await llm_mod._should_use_rag(q["question"], mcp_client)
+        decision = await legacy_gate._should_use_rag(q["question"], mcp_client)
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         gating_results.append(
             {
@@ -279,7 +283,7 @@ async def run_eval() -> None:
 
     short_skipped = sum(1 for r in gating_results if r["kind"] == "short_or_control" and r["actual_rag"] is False)
     tech_routed = sum(1 for r in gating_results if r["kind"] == "technical" and r["actual_rag"] is True)
-    print(f"[Gating] Short/Control skipped: {short_skipped}/{len(GATING_SHORT_QUERIES)} | Technical routed: {tech_routed}/{len(TECHNICAL_QUESTIONS)}")
+    print(f"[Legacy gating only] Short/Control skipped: {short_skipped}/{len(GATING_SHORT_QUERIES)} | Technical routed: {tech_routed}/{len(TECHNICAL_QUESTIONS)}")
 
     # 2. Evaluate Full-Context vs Hybrid RAG on T01..T15
     orig_rag = llm_mod.RAG_ENABLED
@@ -294,18 +298,18 @@ async def run_eval() -> None:
             # Cold Hybrid RAG retrieval measurement
             rag_store._query_cache.clear()
             t_search0 = time.perf_counter()
-            hits = await rag_store.search(question, top_k=6)
+            hits, formatted_ctx = await rag_store.retrieve(question)
             rag_search_ms = round((time.perf_counter() - t_search0) * 1000.0, 1)
-            formatted_ctx = rag_store.format_context(hits) if hits else ""
             top1 = hits[0] if hits else {}
 
             # Mode A: Full-Context
             llm_mod.RAG_ENABLED = False
             llm_mod.FULL_CONTEXT_DOCS_ENABLED = True
             llm_mod._STATIC_DOCS_CACHE = None
-            full_prompt_chars = len(llm_mod._build_system_prompt())
             t_fc0 = time.perf_counter()
             fc_reply = await llm_mod.ask_llm(question, history=[], use_rag=False, mcp_client=None)
+            full_prompt_chars = last_metrics.get()["prompt_chars"]
+            fc_input_tokens = last_metrics.get().get("input_tokens")
             fc_latency_ms = round((time.perf_counter() - t_fc0) * 1000.0, 1)
             fc_matched, fc_total, fc_detail = check_facts(fc_reply, item["fact_groups"])
             fc_pass = fc_matched == fc_total
@@ -315,10 +319,9 @@ async def run_eval() -> None:
             llm_mod.RAG_ENABLED = True
             llm_mod.FULL_CONTEXT_DOCS_ENABLED = False
             rag_store._query_cache.clear()
-            rag_base_prompt_chars = len(llm_mod._build_system_prompt())
-            rag_total_prompt_chars = rag_base_prompt_chars + len(formatted_ctx)
             t_rag0 = time.perf_counter()
             rag_reply = await llm_mod.ask_llm(question, history=[], use_rag=True, mcp_client=None)
+            rag_total_prompt_chars = last_metrics.get()["prompt_chars"]
             rag_e2e_ms = round((time.perf_counter() - t_rag0) * 1000.0, 1)
             rag_matched, rag_total, rag_detail = check_facts(rag_reply, item["fact_groups"])
             rag_pass = rag_matched == rag_total
@@ -339,6 +342,7 @@ async def run_eval() -> None:
                 },
                 "full_context": {
                     "prompt_chars": full_prompt_chars,
+                    "input_tokens": fc_input_tokens,
                     "latency_ms": fc_latency_ms,
                     "facts_matched": fc_matched,
                     "facts_total": fc_total,
@@ -348,6 +352,8 @@ async def run_eval() -> None:
                 },
                 "hybrid_rag": {
                     "prompt_chars": rag_total_prompt_chars,
+                    "rag_calls": last_metrics.get().get("rag_calls", 0),
+                    "input_tokens": last_metrics.get().get("input_tokens"),
                     "latency_ms": rag_e2e_ms,
                     "facts_matched": rag_matched,
                     "facts_total": rag_total,
@@ -426,7 +432,7 @@ async def run_eval() -> None:
 
     # Write clean Vietnamese Markdown report for Chapter 6
     md_lines = [
-        "# Kết quả Nhóm 3: Đánh giá Truy xuất Tri thức (Full-Context vs Hybrid RAG & Cổng lọc `_should_use_rag()`)",
+        "# Kết quả Nhóm 3: Đánh giá Truy xuất Tri thức (Full-Context vs Hybrid RAG & Baseline cũ `_should_use_rag()`)",
         "",
         f"- **Kho tài liệu `Datalogger_zephyr-`**: {summary['rag_chunks_count']} chunks từ {', '.join(summary['rag_sources'])}.",
         f"- **Tập kiểm thử**: {summary['total_questions']} câu hỏi kỹ thuật (`T01..T15`) + {summary['gating']['short_total']} câu chào/điều khiển ngắn (`G01..G04`).",
@@ -438,12 +444,14 @@ async def run_eval() -> None:
         f"| Số câu trả lời đúng đủ ý (`passed`) | **{summary['full_context']['passed_count']}/15** ({summary['full_context']['fact_hits']}/{summary['full_context']['fact_total']} ý) | **{summary['hybrid_rag']['passed_count']}/15** ({summary['hybrid_rag']['fact_hits']}/{summary['hybrid_rag']['fact_total']} ý) | Độ chính xác thực nghiệm trên tập 15 câu |",
         f"| Độ trễ phản hồi trung bình (ms) | **{summary['full_context']['avg_latency_ms']} ms** | **{summary['hybrid_rag']['avg_latency_ms']} ms** | Gồm {summary['hybrid_rag']['avg_rag_search_ms']} ms tra cứu Embedding |",
         f"| Độ trễ Min / Max / P95 (ms) | {summary['full_context']['min_latency_ms']} / {summary['full_context']['max_latency_ms']} / {summary['full_context']['p95_latency_ms']} | {summary['hybrid_rag']['min_latency_ms']} / {summary['hybrid_rag']['max_latency_ms']} / {summary['hybrid_rag']['p95_latency_ms']} | Phân bố độ trễ end-to-end |",
-        f"| Kích thước ngữ cảnh Prompt trung bình | **{int(avg_fc_prompt):,} ký tự** | **{int(avg_rag_prompt):,} ký tự** | Giảm **{prompt_reduction_pct}%** dung lượng prompt nạp vào LLM |",
+        f"| Tổng ký tự JSON gửi LLM qua các vòng, trung bình mỗi câu | **{int(avg_fc_prompt):,} ký tự** | **{int(avg_rag_prompt):,} ký tự** | Mức giảm **{prompt_reduction_pct}%**, không quy đổi trực tiếp thành token |",
         f"| Điểm tương đồng Top-1 (`S_hybrid`) | — | **{summary['hybrid_rag']['avg_top1_s_hybrid']}** (min {summary['hybrid_rag']['min_top1_s_hybrid']}, max {summary['hybrid_rag']['max_top1_s_hybrid']}) | Trọng số 0.75 Dense + 0.25 Lexical |",
         "",
-        "## 2. Kết quả cổng lọc thông minh `_should_use_rag()`",
+        f"Số câu thực sự gọi công cụ RAG là {sum(bool(r['hybrid_rag']['rag_calls']) for r in question_rows)}/{len(question_rows)}. Top-1 được đo riêng với câu hỏi gốc.",
         "",
-        f"- **Nhóm câu ngắn / điều khiển thiết bị (`G01..G04`)**: Bỏ qua RAG **{short_skipped}/{len(GATING_SHORT_QUERIES)}** (tiết kiệm 100% chi phí & độ trễ gọi Embedding API).",
+        "## 2. Kết quả baseline Regex cũ `_should_use_rag()`",
+        "",
+        f"- **Nhóm câu ngắn / điều khiển thiết bị (`G01..G04`)**: Bỏ qua RAG **{short_skipped}/{len(GATING_SHORT_QUERIES)}**.",
         f"- **Nhóm câu kỹ thuật (`T01..T15`)**: Chuyển vào RAG **{tech_routed}/{len(TECHNICAL_QUESTIONS)}**.",
         "",
         "| ID | Loại câu | Câu hỏi | Kỳ vọng RAG | Kết quả cổng lọc | Thời gian (ms) |",
@@ -477,5 +485,31 @@ async def run_eval() -> None:
     print(f"\n[DONE Group 3] Saved {json_path} & {report_path}")
 
 
+async def run_offline_retrieval() -> None:
+    """Check regex coverage of retrieved text, independent of answer generation."""
+    from unittest.mock import patch
+
+    store = RAGStore()
+    if not any(store.md_dir.glob("*.md")):
+        raise SystemExit("Không có tài liệu Markdown để đánh giá.")
+    passed = hits = total = 0
+    with patch.dict(os.environ, {"GEMINI_API_KEY": ""}):
+        for item in TECHNICAL_QUESTIONS:
+            _, context = await store.retrieve(item["question"])
+            count, size, _ = check_facts(context, item["fact_groups"])
+            passed += int(count == size)
+            hits += count
+            total += size
+            print(f"{item['id']}: {count}/{size} nhóm regex, {len(context)} ký tự")
+    print(f"Truy xuất ngoại tuyến: {passed}/{len(TECHNICAL_QUESTIONS)} câu đủ mẫu, "
+          f"{hits}/{total} nhóm regex. Chưa đánh giá câu trả lời LLM.")
+
+
 if __name__ == "__main__":
-    asyncio.run(run_eval())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--offline-retrieval", action="store_true",
+                        help="Check lexical context coverage without API calls or report writes.")
+    args = parser.parse_args()
+    # The cold benchmark clears in-memory vectors and must bypass disk hits too.
+    os.environ["RAG_DISK_CACHE"] = "false"
+    asyncio.run(run_offline_retrieval() if args.offline_retrieval else run_eval())

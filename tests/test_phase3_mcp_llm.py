@@ -284,10 +284,11 @@ def test_esp32_mcp_simulator_tools_and_logs() -> None:
     )
     assert sens_resp is not None
     sens_data = json.loads(sens_resp["result"]["content"][0]["text"])
-    assert "temperature_c" in sens_data and "channels" in sens_data
+    assert sens_data["temperature"] == sens_data["channels"][0]["value"]
+    assert sens_data["active_channel_count"] == 1 and sens_data["link_state"] == 3
 
     active, recovery_payload = sim.toggle_simulated_fault()
-    assert active is True and "stm32_recovery" in recovery_payload
+    assert active is True and not recovery_payload
 
     faults_resp = sim.handle_request(
         {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "stm32_get_faults", "arguments": {}}}
@@ -307,7 +308,7 @@ def test_esp32_mcp_simulator_tools_and_logs() -> None:
             },
         }
     )
-    assert ctrl_resp is not None and sim.state["interval_s"] == 10
+    assert ctrl_resp["result"]["isError"] and sim.state["interval_s"] == 5
 
     sim.handle_request(
         {
@@ -645,7 +646,8 @@ def test_ws_full_turn_with_mcp_tool_call() -> None:
 
 
 def test_gemini_generation_config_and_rag_gating() -> None:
-    from app.llm import _gemini_generation_config, _should_use_rag
+    from app.llm import _gemini_generation_config
+    from eval_scripts.legacy_gate import _should_use_rag
 
     assert _gemini_generation_config("gemini-3-flash-preview") == {
         "thinkingConfig": {"thinkingLevel": "minimal"}
@@ -762,7 +764,6 @@ def test_rag_query_embedding_lru_cache(tmp_path: Path) -> None:
 def test_full_context_static_docs_when_rag_disabled(tmp_path: Path) -> None:
     import app.llm as llm_mod
 
-    assert llm_mod.RAG_ENABLED is False
 
     md_dir = tmp_path / "md_files"
     md_dir.mkdir()
@@ -1110,7 +1111,8 @@ def test_ask_llm_proposal_result_injection_and_prompt_sanitization() -> None:
     import app.llm as llm_mod
 
     llm_mod.invalidate_static_docs_cache()
-    prompt_text = llm_mod._build_system_prompt()
+    with patch.object(llm_mod, "RAG_ENABLED", False), patch.object(llm_mod, "FULL_CONTEXT_DOCS_ENABLED", True):
+        prompt_text = llm_mod._build_system_prompt()
     assert "0xC0C1" not in prompt_text
     assert "stm32_config_channel" in prompt_text
     assert "NHẮC LẠI QUY TẮC BẮT BUỘC" in prompt_text
@@ -1175,6 +1177,7 @@ def test_esp32_mcp_simulator_channel_config_and_pin() -> None:
     assert prop_data["applied"] is False
     assert prop_data["pending_confirmation"] is True
 
+    assert sim.resolve_pending_proposal(False)["stm32_proposal_result"]["status_code"] == 0x15
     direct_resp = sim.handle_request(
         {
             "jsonrpc": "2.0",
@@ -1215,7 +1218,7 @@ def test_esp32_mcp_simulator_channel_config_and_pin() -> None:
     )
     assert out_resp is not None
     out_data = json.loads(out_resp["result"]["content"][0]["text"])
-    assert out_data["state"] is True
+    assert out_data["success"] and sim.state["outputs"][12] is True
 
     pin_resp = sim.handle_request(
         {
