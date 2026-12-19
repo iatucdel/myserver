@@ -2,8 +2,8 @@
 import json
 import re
 from pathlib import Path
-import os
-RUN_DIR = "phase2_rerun" if os.getenv("P2_RERUN") == "1" else "phase2"
+from eval_scripts.phase2_paths import run_dir
+RUN_DIR = run_dir()
 
 from collections import Counter
 from eval_scripts.phase2_cases import CASES, SENSOR, CONTROL, WRITE, GROUPS
@@ -161,7 +161,8 @@ def score(r):
                 model_list=[a["model"] for a in success],llm=len(llms),retry=len(llms)-len(success),
                 embedding=sum(a["kind"]=="embedding" for a in m["api_calls"]),server=m["server_ms"],ms=r["ms"],
                 metrics={k:v for k,v in m.items() if k!="searches"},
-                searches=[dict(query=s["query"],sources=[h["source"]+" • "+h["heading"] for h in s["hits"]])
+                searches=[dict(query=s["query"],sources=[h["source"]+" • "+h["heading"] for h in s["hits"]],
+                               **{k:s[k] for k in ("llm_before","mode","cache","error") if k in s})
                           for s in m.get("searches",[])],time=r["time"])
 
 

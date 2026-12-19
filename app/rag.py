@@ -511,6 +511,9 @@ class RAGStore:
         if not query.strip() or top_k <= 0:
             return []
 
+        # A turn may contain two different queries. Never reuse the first
+        # query's cache status if dense retrieval is unavailable on the second.
+        turn.mark(query_cache=None, retrieval_mode="empty")
         await self.ensure_indexed(force=False)
         if not self._chunks:
             return []

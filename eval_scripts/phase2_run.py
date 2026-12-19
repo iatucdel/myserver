@@ -7,7 +7,6 @@ import json
 import logging
 from pathlib import Path
 import os
-RUN_DIR = "phase2_rerun" if os.getenv("P2_RERUN") == "1" else "phase2"
 
 import random
 import socket
@@ -20,15 +19,17 @@ from app.runtime import session_registry
 from ESP32.ws_client import ESP32WSClient
 from ESP32.mcp_simulator import ESP32MCPSimulator
 from eval_scripts.phase2_cases import CASES
+from eval_scripts.phase2_paths import run_dir
 
-OUT = Path(__file__).resolve().parents[1]/"Tai_docs"/RUN_DIR
+OUT = Path(__file__).resolve().parents[1]/"Tai_docs"/run_dir()
 RECHECK = set(filter(None, os.getenv("P2_RECHECK", "").split(",")))
 if RECHECK:
     if not RECHECK <= CASES.keys():
         raise ValueError("Unknown case id")
-    OUT = OUT.with_name("phase2_recheck_config" if os.getenv("P2_CONFIG_ONLY")=="1" else "phase2_recheck")
 SEED = 26119
 WIDTH = int(os.getenv("P2_WIDTH","3"))
+if WIDTH < 1:
+    raise ValueError("P2_WIDTH must be positive")
 JOURNAL = OUT/"runs.jsonl"
 
 
@@ -49,6 +50,7 @@ def append(path,row):
 
 def snapshot(sim):
     return deepcopy({k:sim.state[k] for k in ["channels_config","last_proposal","outputs","volume","brightness",
+                    "muted","theme","sleep_mode","wifi_reconfig_pending","stm32_backlight",
                     "logging_active","mcu_reset_count","faults","config_version"]} | {"online":sim.online})
 
 
@@ -142,6 +144,26 @@ async def scenario(port, job, attempt):
         llm.memory.clear(device)
 
 
+def trace_retrieval(retrieve):
+    async def trace(query):
+        scope = turn.current.get()
+        if scope is None:
+            return await retrieve(query)
+        metrics = scope.metrics
+        entry = dict(query=query, hits=[], context="",
+                     llm_before=sum(a["kind"] == "llm" and a["status"] == 200 for a in metrics["api_calls"]))
+        metrics.setdefault("searches", []).append(entry)
+        try:
+            hits, context = await retrieve(query)
+        except Exception as exc:
+            entry["error"] = type(exc).__name__
+            raise
+        entry.update(hits=[{k: h.get(k) for k in ("source", "heading", "score", "text")} for h in hits],
+                     context=context, mode=metrics.get("retrieval_mode"), cache=metrics.get("query_cache"))
+        return hits, context
+    return trace
+
+
 async def main():
     OUT.mkdir(exist_ok=True)
     jobs=plan()
@@ -153,23 +175,25 @@ async def main():
     left=[j for j in jobs if j["job"] not in done and (not RECHECK or RECHECK.intersection(j["ids"]))]
     limit=int(os.getenv("P2_LIMIT","0"))
     if limit:left=left[:limit]
-    if not left:return
+    if not left:
+        print(f"No new jobs in {OUT}. Set P2_RUN_DIR to a new folder to start a fresh run.")
+        return
+    if not llm._get_gemini_api_keys():
+        raise RuntimeError("Phase 2 requires Gemini. Refusing to silently switch providers.")
     llm.memory=llm.ConversationMemory(file_path=None)
     os.environ["LLM_PROVIDER"]="gemini"
     retrieve=llm.rag_store.retrieve
-    async def trace(query):
-        hits,context=await retrieve(query)
-        turn.current.get().metrics.setdefault("searches",[]).append(dict(query=query,
-            hits=[{k:h.get(k) for k in ("source","heading","score","text")} for h in hits],context=context))
-        return hits,context
-    llm.rag_store.retrieve=trace
+    llm.rag_store.retrieve=trace_retrieval(retrieve)
     listener=socket.socket()
     listener.bind(("127.0.0.1",0))
     server=uvicorn.Server(uvicorn.Config(app,log_level="error",access_log=False))
     task=asyncio.create_task(server.serve(sockets=[listener]))
+    previous_logging = logging.root.manager.disable
     try:
         while not server.started:
-            if task.done():return await task
+            if task.done():
+                await task
+                raise RuntimeError("Server stopped before startup")
             await asyncio.sleep(.05)
         logging.disable(logging.CRITICAL)
         for attempt in range(1,4):
@@ -180,8 +204,7 @@ async def main():
                            for model in llm._get_gemini_model_chain()]
                 delay=min(cooldowns,default=0)-time.monotonic()
                 if delay>180:
-                    print("All models cooling down",round(delay),flush=True)
-                    return
+                    raise RuntimeError(f"Incomplete run. All models cooling down for {round(delay)} s")
                 if delay>0:await asyncio.sleep(delay+1)
                 full=left[0]["ids"][0].startswith("F")
                 batch=[]
@@ -201,12 +224,17 @@ async def main():
                         append(JOURNAL,dict(j,rows=rows))
                         print(j["job"],j["scenario"],[r["ms"] for r in rows],flush=True)
                 if len(failed)>=18 and all(isinstance(r,BaseException) for r in replies):
-                    return
+                    raise RuntimeError("Incomplete run. Repeated failures, see errors.jsonl")
                 if all(isinstance(r,BaseException) for r in replies): await asyncio.sleep(15)
             if not failed:break
             left=failed
-            await asyncio.sleep(25)
+            if attempt < 3:
+                await asyncio.sleep(25)
+        if left:
+            raise RuntimeError(f"Incomplete run. {len(left)} jobs failed, see errors.jsonl")
     finally:
+        logging.disable(previous_logging)
+        llm.rag_store.retrieve=retrieve
         server.should_exit=True
         await task
         listener.close()

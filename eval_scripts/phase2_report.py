@@ -3,8 +3,11 @@ from collections import Counter
 import statistics as st
 import json
 from pathlib import Path
-import os
-RUN_DIR = "phase2_rerun" if os.getenv("P2_RERUN") == "1" else "phase2"
+if __package__:
+    from .phase2_paths import run_dir
+else:
+    from phase2_paths import run_dir
+RUN_DIR = run_dir()
 
 
 root=Path(__file__).resolve().parents[1]
@@ -33,6 +36,7 @@ pairs=[(r,bykey["F"+k[1:]]) for k,r in bykey.items() if k.startswith("R") and "F
 same=[(a,b) for a,b in pairs if len(set(a["model_list"]+b["model_list"]))==1]
 rag,fc,control,guard=sub(1),sub(2),sub(7),sub(8)
 events=[r for r in rs if r["operator"]]
+traced=[s for r in rs for s in r["searches"] if "llm_before" in s]
 lines=["# Phase 2 · Đánh giá AI Datalogger","",
        f"Đã lưu **{len(rs)}/216 lượt** thuộc {len(set(r['id'] for r in rs))}/100 mã, {len(set(r['job'] for r in rs))}/{len(plan)} phiên kiểm thử. Điểm nội dung do người vận hành chấm.",
        "",f"Thời điểm bắt đầu các lượt đã lưu từ {min(r['time'] for r in rs)[:19]} đến {max(r['time'] for r in rs)[:19]} theo đồng hồ máy chạy.",
@@ -48,7 +52,7 @@ for g in [*range(1,12),0]:
 lines+=["",f"- LLM có {sum(r['llm'] for r in rs)} lần gọi, gồm {sum(r['retry'] for r in rs)} lần không có HTTP 200. Embedding có {sum(r['embedding'] for r in rs)} lần gọi.",
         f"- Token đầu vào {sum(r['metrics'].get('input_tokens',0) for r in rs)}, đầu ra {sum(r['metrics'].get('output_tokens',0) for r in rs)}. Tổng do API báo có thể gồm token suy luận.",
         f"- Model cuối theo lượt gồm {count(r['model'] for r in rs)}. local là phản hồi trực tiếp của server.",
-        f"- Cache embedding cuối trong lượt gồm {count(r['metrics']['query_cache'] for r in rs if 'query_cache' in r['metrics'])}.",
+        f"- Cache embedding cuối trong lượt gồm {count(r['metrics']['query_cache'] for r in rs if r['metrics'].get('query_cache'))}.",
         f"- Có {len(err)} lần chạy kịch bản không hoàn tất ({count(e['error'] for e in err)}). Chi phí của các lần bỏ dở không nằm trong tổng này, nên tổng API chỉ là cận dưới.",
         "", "## Đối chiếu RAG và Full Context","",
         "| Phạm vi | Lượt | Đủ mọi mẫu trong câu trả lời | Mẫu khớp | P50 ms | Token TB |",
@@ -78,6 +82,13 @@ lines+=["", "Các lượt không đạt trạng thái đích gồm " + keys(r fo
         "Từ thư mục myserver, chạy các lệnh sau. Runner bỏ qua kịch bản đã lưu. Dùng thư mục dữ liệu riêng khi đo phiên bản mới.",
         "", "~~~powershell", ".venv/Scripts/python.exe -m eval_scripts.phase2_run",
         ".venv/Scripts/python.exe -m eval_scripts.phase2_score","python eval_scripts/phase2_excel.py","python eval_scripts/phase2_report.py","~~~"]
+if traced:
+    lines.insert(lines.index("## Đối chiếu RAG và Full Context") + 2,
+                 f"Trong {len(traced)} lần truy xuất có nhật ký thứ tự, "
+                 f"{sum(s['llm_before']==0 for s in traced)} lần diễn ra trước phản hồi LLM đầu tiên. "
+                 f"Phân bố theo phương thức gồm {count(s.get('error') or s.get('mode') or 'chưa rõ' for s in traced)}.\n")
+if RUN_DIR not in ("phase2", "phase2_rerun"):
+    lines.insert(lines.index("~~~powershell")+1, f"$env:P2_RUN_DIR='{RUN_DIR}'")
 if RUN_DIR=="phase2_rerun":
     i=lines.index("~~~powershell")+1
     lines[i:i]=["$env:P2_RERUN='1'", "$env:P2_WIDTH='3'",

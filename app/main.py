@@ -18,7 +18,7 @@ from app.ota import router as ota_router
 from app.rag import close_embed_client, router as rag_router
 from app.runtime import install_windows_loop_filter, session_registry
 from app.stt import close_stt_http_client
-from app.tts import close_tts_http_client
+from app.tts import close_tts_http_client, preload_piper
 from app.ws_server import router as ws_router
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -57,6 +57,7 @@ async def lifespan(_: FastAPI):
     """Initialize runtime hooks on startup and close HTTP connection pools cleanly on shutdown."""
     _configure_logging()
     install_windows_loop_filter(asyncio.get_running_loop())
+    await preload_piper()
     session_registry.mark_server_started()
     session_registry.emit("system", "Webserver khởi động hoàn tất")
     try:

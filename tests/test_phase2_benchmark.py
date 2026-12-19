@@ -1,9 +1,17 @@
 """Validate the benchmark design and scoring without making model requests."""
+import asyncio
 from collections import Counter
 import json
+from unittest.mock import AsyncMock
+
+import httpx
+import pytest
+
+from app import llm, turn
 
 from eval_scripts.phase2_cases import CASES
-from eval_scripts.phase2_run import plan
+from eval_scripts.phase2_paths import run_dir
+from eval_scripts.phase2_run import plan, trace_retrieval
 from eval_scripts.phase2_score import score
 
 
@@ -53,3 +61,89 @@ def test_omitted_tool_is_not_perfect_retrieval():
     r = score(sample("R01"))
     assert r["coverage"] == r["top6"] == 0 and r["total"] > 0
     assert r["facts"] == 0
+
+
+def test_new_run_isolated_from_reviewed_results(monkeypatch):
+    monkeypatch.delenv("P2_RERUN", raising=False)
+    monkeypatch.setenv("P2_RECHECK", "R01")
+    monkeypatch.setenv("P2_RUN_DIR", "phase2_llm_tools")
+    assert run_dir() == "phase2_llm_tools"
+    monkeypatch.setenv("P2_RERUN", "1")
+    with pytest.raises(ValueError):
+        run_dir()
+    monkeypatch.delenv("P2_RERUN")
+    monkeypatch.setenv("P2_RUN_DIR", "phase2_test/../phase2_rerun")
+    with pytest.raises(ValueError):
+        run_dir()
+
+
+def test_whole_schedule_no_implicit_retrieval(monkeypatch):
+    """Exercise each scheduled prompt with a model that never requests tools."""
+    lookup = AsyncMock(return_value=([], "unexpected evidence"))
+    monkeypatch.setattr(llm.rag_store, "retrieve", lookup)
+    monkeypatch.setattr(llm, "_load_static_docs", lambda: "FULL_DOC_MARKER")
+    monkeypatch.setattr(llm, "_get_gemini_api_keys", lambda: ["fake"])
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    api = AsyncMock()
+    api.post.return_value = httpx.Response(200, json={
+        "candidates": [{"content": {"parts": [{"text": "offline"}]}}]})
+    monkeypatch.setattr(llm, "_get_http_client", lambda: api)
+
+    async def run():
+        for job in plan():
+            history = []
+            for code in job["ids"]:
+                full = code.startswith("F")
+                monkeypatch.setattr(llm, "RAG_ENABLED", not full)
+                monkeypatch.setattr(llm, "FULL_CONTEXT_DOCS_ENABLED", full)
+                question = CASES[code]["question"]
+                api.post.reset_mock()
+                reply = await llm.ask_llm(question, history=history)
+                lookup.assert_not_awaited()
+                if api.post.await_count:
+                    payload = api.post.await_args.kwargs["json"]
+                    assert ("FULL_DOC_MARKER" in str(payload["system_instruction"])) == full
+                    assert (llm.SEARCH in str(payload.get("tools"))) == (not full)
+                    assert payload["contents"][-1]["parts"][0]["text"] == question
+                else:
+                    assert not full
+                history.extend([dict(role="user", content=question), dict(role="assistant", content=reply)])
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("provider", ["gemini", "groq"])
+@pytest.mark.parametrize("code", ["R01", "R02", "R03", "B02", "K02", "H03", "H04"])
+def test_search_only_after_explicit_model_request(monkeypatch, provider, code):
+    question = CASES[code]["question"]
+    job = next(j for j in plan() if code in j["ids"])
+    history = []
+    for prev in job["ids"][:job["ids"].index(code)]:
+        history.extend([dict(role="user", content=CASES[prev]["question"]),
+                        dict(role="assistant", content="offline")])
+    query = "query from tool"
+    lookup = AsyncMock(return_value=([], "TEST_EVIDENCE"))
+    monkeypatch.setattr(llm.rag_store, "retrieve", trace_retrieval(lookup))
+    monkeypatch.setattr(llm, "_get_gemini_api_keys", lambda: ["fake"])
+    monkeypatch.setenv("GROQ_API_KEY", "fake")
+    monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setattr(llm, "RAG_ENABLED", True)
+    api = AsyncMock()
+    monkeypatch.setattr(llm, "_get_http_client", lambda: api)
+    api.post.side_effect = [
+        httpx.Response(200, json={
+            "candidates": [{"content": {"role": "model", "parts": [
+                {"functionCall": {"name": llm.SEARCH, "args": {"query": query}}}]}}],
+            "choices": [{"message": {"role": "assistant", "tool_calls": [
+                {"id": "s", "function": {"name": llm.SEARCH, "arguments": json.dumps({"query": query})}}]}}]}),
+        httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}],
+                                  "choices": [{"message": {"content": "ok"}}]})]
+
+    async def run():
+        assert await llm.ask_llm(question, history=history) == "ok"
+        metrics = turn.last_metrics.get()
+        assert metrics["rag_calls"] == 1 and metrics["routed"]
+        assert metrics["searches"][0]["llm_before"] == 1
+    asyncio.run(run())
+    lookup.assert_awaited_once_with(query)
+    assert api.post.await_count == 2
+    assert "TEST_EVIDENCE" in str(api.post.await_args.kwargs["json"])

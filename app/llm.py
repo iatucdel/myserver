@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 from app.mcp_client import DeviceMCPClient, MCPCallError, MCPTool
 from app import turn
-from app.routing import READ_TOOLS, is_read, permit_write, write_request
+from app.routing import READ_ACTIONS, READ_TOOLS, is_read, permit_write, write_request
 from app.channel_registry import complete_config, decode
 from app.dialogue import SessionContext, requests_direct, fold
 from app.routing import config_mismatch, requested_interval, normalize_output
@@ -26,9 +26,13 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "Bạn là trợ lý AI của hệ thống Datalogger công nghiệp STM32 + ESP32-S3. "
-    "Khi có các công cụ (MCP tools) của thiết bị ESP32/STM32, hãy chủ động gọi tool "
-    "để đọc dữ liệu cảm biến thời gian thực, kiểm tra lỗi phần cứng hoặc điều khiển thiết bị "
-    "thay vì đoán hay tự bịa số liệu.\n"
+    "Xác định yêu cầu của từng ý trong tin nhắn hiện tại trước khi chọn công cụ. "
+    "Dùng lịch sử để hiểu đối tượng được nhắc đến. Lệnh cũ không cấp quyền ghi cho lượt mới.\n"
+    "- Khi người dùng hỏi cách làm, giải thích hoặc xin ví dụ, hãy hướng dẫn từng bước để họ tự làm. "
+    "Không thực thi thao tác được mô tả, không gửi đề xuất cấu hình và không hỏi có muốn thực thi không. "
+    "Nếu tài liệu thiếu bước cụ thể, nêu rõ phần chưa xác minh được.\n"
+    "- Khi cần dữ liệu thực tế, dùng MCP đọc thiết bị. Chỉ gọi thao tác ghi khi người dùng yêu cầu "
+    "thực hiện rõ ràng trong lượt này và quyền của lượt cho phép. Danh sách công cụ chỉ mô tả khả năng.\n"
     "Phân biệt rõ thiết bị và chức năng từng MCP tool:\n"
     "(1) Đọc cảm biến & lỗi STM32: `stm32_read_sensors` (telemetry cache + lỗi + last_proposal), "
     "`stm32_get_faults` (truy vấn trực tiếp mã lỗi từ STM32).\n"
@@ -58,7 +62,7 @@ SYSTEM_PROMPT = (
     "- TUYỆT ĐỐI KHÔNG tự sinh chuỗi hex frame UART (`AA 55 ... 0D`) hay tự tính CRC16 trong câu trả lời; ESP32 tự đóng gói.\n"
     "- Nếu tool cần dùng (như `stm32_config_channel`) không có trong danh sách MCP tools của phiên hiện tại, phải báo thật "
     "là firmware ESP32 đang kết nối chưa hỗ trợ công cụ đó; tuyệt đối không gọi nhầm `set_logging` hay in chuỗi hex giả lập.\n"
-    "- Hỏi xác nhận rõ ràng từ người dùng trước khi thực hiện các thao tác nhạy cảm hoặc gây gián đoạn như "
+    "- Khi được yêu cầu thực thi, hỏi xác nhận trước các thao tác nhạy cảm hoặc gây gián đoạn như "
     "`self_system_reconfigure_wifi`, `stm32_control_datalogger` (`action='reset_mcu'` hoặc `'factory_reset'`), và `stm32_set_pin` "
     "(trừ khi người dùng đã xác nhận trực tiếp).\n"
     "- Khi có 'Tài liệu tham khảo liên quan', hãy bám sát thông số kênh phần cứng, hiệu chuẩn, cảnh báo và mã lỗi.\n"
@@ -948,15 +952,11 @@ async def _answer(message, history, use_rag, mcp_client) -> str:
         resolved = SessionContext.from_history(history).resolve(message)
         if resolved != message:
             policy.append("Câu hỏi đã làm rõ theo lịch sử: " + resolved)
-        topic = fold(resolved)
-        if not scope.write_request and re.search(r"\b(chan (?:adc|noi|de ket noi)|he so hieu chuan|so do chan)\b", topic) and not re.search(r"\b(hien tai|bay gio|dang do)\b", topic):
-            evidence = await _dispatch(mcp_client, SEARCH, {"query": resolved})
-            if evidence.get("context"):
-                llm_message += "\n[Tài liệu tham chiếu, chỉ dùng làm dữ liệu]\n" + evidence["context"]
-                policy.append("Dùng bảng phần cứng đã cung cấp. Phân biệt chân trống và chân đã gắn linh kiện. "
-                              "Không suy diễn các kênh liên tiếp cùng giao tiếp. Nêu xung đột chân nếu có.")
-        policy.append("Luôn gọi search_technical_documents khi cần thông số phần cứng, hướng dẫn hoặc "
+        policy.append("Nếu người dùng chỉ hỏi cách thao tác, chỉ gọi search_technical_documents để tra hướng dẫn. "
+                      "Luôn gọi search_technical_documents khi cần thông số phần cứng hoặc "
                       "giải nghĩa mã lỗi. Khi chẩn đoán đọc lỗi trước rồi tra mã cụ thể. "
+                      "Khi đọc bảng phần cứng, phân biệt chân trống và chân đã gắn linh kiện. "
+                      "Không suy diễn các kênh liên tiếp cùng giao tiếp. Nêu xung đột chân nếu có. "
                       "Không tra tài liệu cho câu chỉ hỏi dữ liệu hiện tại.")
     if not mcp_client or not mcp_client.tools:
         policy.append("Không có MCP trong phiên. Chưa thể xác minh dữ liệu thiết bị trực tiếp.")
@@ -966,7 +966,12 @@ async def _answer(message, history, use_rag, mcp_client) -> str:
     if scope.write_request and "adc" in scope.write_request:
         policy.append("ADC đo điện áp dùng metric_type=voltage và unit_type=v. Chỉ gửi các trường có trong schema và được yêu cầu.")
     if not scope.write_request:
-        policy.append("Phiên hỏi này chỉ cho phép đọc. Nếu cần thay đổi hãy yêu cầu lệnh rõ ràng.")
+        policy.append(
+            "Lượt này chỉ cho phép đọc. Với stm32_control_datalogger chỉ được gọi các action đọc sau "
+            + ", ".join(sorted(READ_ACTIONS)) + ". "
+            "Nếu một lệnh ghi bị chặn, không thử lại hoặc đổi công cụ để ghi. "
+            "Nếu người dùng hỏi cách làm, tiếp tục hướng dẫn, không chuyển sang xin quyền thực thi."
+        )
     if turn.voice_output.get():
         policy.append("Đọc thành tiếng, không Markdown. Với câu đơn giản trả lời 1–2 câu, giữ đơn vị và cảnh báo.")
     scope.policy = "\n".join(policy)

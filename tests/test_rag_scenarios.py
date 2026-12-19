@@ -128,6 +128,18 @@ def test_document_outage(simulated):
     assert not store.chunks_file.exists() and not store.embeddings_file.exists()
 
 
+def test_second_search_does_not_inherit_cache_status(simulated):
+    from app import turn
+    store, embed = simulated
+    with turn.request_scope() as scope:
+        asyncio.run(store.search("PB1"))
+        assert scope.metrics["query_cache"] == "miss"
+        embed.side_effect = RuntimeError("offline")
+        asyncio.run(store.search("another query"))
+        assert scope.metrics["retrieval_mode"] == "lexical"
+        assert scope.metrics["query_cache"] is None
+
+
 def test_query_outage(simulated):
     """R10: a failed query embedding should not poison future requests."""
     store, embed = simulated

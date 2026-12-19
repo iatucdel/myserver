@@ -1,7 +1,10 @@
 """Build a new review copy from the immutable phase 2 journal, with system Python."""
 from pathlib import Path
-import os
-RUN_DIR = "phase2_rerun" if os.getenv("P2_RERUN") == "1" else "phase2"
+if __package__:
+    from .phase2_paths import run_dir
+else:
+    from phase2_paths import run_dir
+RUN_DIR = run_dir()
 
 from collections import Counter
 import json, statistics, textwrap
@@ -108,7 +111,10 @@ for r in rows:
     for t,c in enumerate(r["calls"],1):
         row(trace,[k,"MCP",t,c["name"],dump(c["arguments"]),dump(c.get("result","Timeout")),int(bool(c.get("error") or c.get("timeout")))])
     for t,z in enumerate(r["searches"],1):
-        row(trace,[k,"RAG",t,"search_technical_documents",z["query"],"\n".join(z["sources"]),None])
+        details = list(z["sources"])
+        if "llm_before" in z:
+            details.insert(0, f"Phản hồi LLM trước truy xuất {z['llm_before']} • {z.get('error') or z.get('mode') or '—'} • cache {z.get('cache') or '—'}")
+        row(trace,[k,"RAG",t,"search_technical_documents",z["query"],"\n".join(details),int(bool(z.get("error")))])
     row(perf,[k,r["model"],r["server"],r["ms"],m.get("llm_ms",0),m.get("retrieval_ms",0),m.get("embedding_ms",0),
         m.get("mcp_ms",0),r["llm"],r["retry"],r["embedding"],m.get("rag_calls",0),len(r["calls"]),
         m.get("metadata_calls",0),m.get("input_tokens",0),m.get("output_tokens",0),m.get("total_tokens",0),

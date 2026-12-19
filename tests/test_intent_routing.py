@@ -8,6 +8,7 @@ import pytest
 
 from app import llm, turn
 from app.mcp_client import DeviceMCPClient
+from app.routing import READ_ACTIONS
 from eval_scripts.legacy_gate import Intent, classify
 from eval_scripts.eval_group3_rag import TECHNICAL_QUESTIONS
 
@@ -25,6 +26,43 @@ def device():
 def test_manual_questions():
     for case in TECHNICAL_QUESTIONS:
         assert classify(case["question"]) == Intent.MANUAL, case["id"]
+
+
+@pytest.mark.parametrize("provider", ["gemini", "groq"])
+@pytest.mark.parametrize("rag_enabled", [True, False])
+def test_guidance_and_execution_prompts(provider, rag_enabled, device, monkeypatch):
+    api = AsyncMock()
+    api.post.return_value = httpx.Response(200, json={
+        "candidates": [{"content": {"parts": [{"text": "ok"}]}}],
+        "choices": [{"message": {"content": "ok"}}],
+    })
+    monkeypatch.setattr(llm, "_get_http_client", lambda: api)
+    monkeypatch.setattr(llm, "_get_gemini_api_keys", lambda: ["fake"])
+    monkeypatch.setenv("GROQ_API_KEY", "fake")
+    monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setattr(llm, "RAG_ENABLED", rag_enabled)
+    monkeypatch.setattr(llm, "FULL_CONTEXT_DOCS_ENABLED", not rag_enabled)
+    monkeypatch.setattr(llm, "_load_static_docs", lambda: "FULL_DOC_MARKER")
+    lookup = AsyncMock()
+    monkeypatch.setattr(llm.rag_store, "retrieve", lookup)
+
+    def prompt(question):
+        asyncio.run(llm.ask_llm(question, mcp_client=device))
+        body = api.post.await_args.kwargs["json"]
+        if provider == "gemini":
+            return body["system_instruction"]["parts"][0]["text"]
+        return body["messages"][0]["content"]
+
+    guide = prompt("Hướng dẫn cách bật ngõ ra CH12.")
+    assert "Không thực thi thao tác được mô tả" in guide
+    assert "không chuyển sang xin quyền thực thi" in guide
+    assert ("chỉ gọi search_technical_documents" in guide) == rag_enabled
+    assert ("FULL_DOC_MARKER" in guide) == (not rag_enabled)
+    allowed = ", ".join(sorted(READ_ACTIONS))
+    assert allowed in guide and "set_output" not in READ_ACTIONS
+    assert allowed not in prompt("Bật ngõ ra CH12.")
+    lookup.assert_not_awaited()
+    device.call_tool.assert_not_awaited()
 
 
 @pytest.mark.parametrize("message, expected", [
@@ -82,6 +120,28 @@ def test_agent_mixed_read_and_docs(provider, device, monkeypatch):
     body = json.dumps(api.post.await_args.kwargs["json"])
     assert "manual evidence" in body and "is_enabled" in body
     assert api.post.await_count == 2
+
+
+@pytest.mark.parametrize("message", [
+    "CH1 dùng chân ADC nào?", "Chân nối CH4 ở đâu?",
+    "Tôi cần một chân để kết nối với STM32.",
+    "Hệ số hiệu chuẩn mặc định của CH4?", "Cho tôi sơ đồ chân.",
+])
+def test_no_search_before_model_tool_call(message, monkeypatch):
+    lookup = AsyncMock(return_value=([], "manual evidence"))
+    monkeypatch.setattr(llm.rag_store, "retrieve", lookup)
+    monkeypatch.setattr(llm, "RAG_ENABLED", True)
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(llm, "_get_gemini_api_keys", lambda: ["fake"])
+    api = AsyncMock()
+    api.post.return_value = httpx.Response(200, json={
+        "candidates": [{"content": {"parts": [{"text": "Bạn dùng bo mạch nào?"}]}}]
+    })
+    monkeypatch.setattr(llm, "_get_http_client", lambda: api)
+    assert asyncio.run(llm.ask_llm(message)) == "Bạn dùng bo mạch nào?"
+    lookup.assert_not_awaited()
+    assert api.post.await_count == 1
+    assert llm.SEARCH in json.dumps(api.post.await_args.kwargs["json"]["tools"])
 
 
 def test_local_search_limits(monkeypatch):

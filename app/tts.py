@@ -359,6 +359,29 @@ def _resample_pcm16_mono(pcm_bytes: bytes, src_rate: int, dst_rate: int) -> byte
     return b"".join(out_chunks)
 
 
+def _piper_model_path(model_path: str | Path | None = None) -> Path:
+    path = Path(model_path or os.getenv("PIPER_MODEL_PATH", "").strip() or DEFAULT_PIPER_MODEL_PATH)
+    if not path.is_file():
+        raise FileNotFoundError(f"Piper voice model not found: {path}")
+    return path
+
+
+async def preload_piper() -> None:
+    """Prime the same voice cache used by synthesis before accepting requests."""
+    if os.getenv("TTS_PROVIDER", DEFAULT_TTS_PROVIDER).strip().lower() != "piper":
+        return
+    if os.getenv("PIPER_PRELOAD", "true").strip().lower() in {"0", "false", "off", "no"}:
+        return
+    start = time.perf_counter()
+    try:
+        path = _piper_model_path()
+        await asyncio.to_thread(_get_piper_voice, path)
+    except Exception as exc:
+        logger.warning("Piper preload failed (%s). Will retry on the first speech request.", exc)
+        return
+    logger.info("Piper voice %s ready in %.3f s", path.name, time.perf_counter() - start)
+
+
 def _get_piper_voice(model_path: Path):
     """Lazily load and cache a PiperVoice ONNX model in memory."""
     key = str(model_path.resolve())
@@ -424,10 +447,7 @@ async def synthesize_with_piper(
     if not spoken_text:
         return b"", target_sample_rate
 
-    raw_path = model_path or os.getenv("PIPER_MODEL_PATH", "").strip() or DEFAULT_PIPER_MODEL_PATH
-    resolved_path = Path(raw_path)
-    if not resolved_path.exists():
-        raise FileNotFoundError(f"Piper voice model not found: {resolved_path}")
+    resolved_path = _piper_model_path(model_path)
 
     resolved_scale = _get_piper_length_scale(length_scale)
     return await asyncio.to_thread(
